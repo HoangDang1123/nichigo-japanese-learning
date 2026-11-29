@@ -2,7 +2,7 @@
 
 Short, link-first status for the Orchestrator across sessions. **Not a source of truth**: PRD, ADR, contracts and implementation notes win. If this file and Git disagree, verify with Git and fix this file. Do not start the "next" item below without the Product Owner (PO) asking for it.
 
-Last verified: 2026-11-26 against `main` / `origin/main` `20cbb5c` (Git history; no open PRs).
+Last verified: 2026-11-29 against `main` / `origin/main` `08fda7d` (Git history; no open PRs).
 
 ## Workspace
 
@@ -16,7 +16,7 @@ Last verified: 2026-11-26 against `main` / `origin/main` `20cbb5c` (Git history;
 
 | Workstream | Status | Source |
 |---|---|---|
-| Frontend | **RESUMED** by PO on 2026-11-28 (ADR-023): connect FE to existing backend APIs, keep labelled mock where no backend exists. | [Decisions](../02-DECISIONS.md) |
+| Frontend | **RESUMED** by PO on 2026-11-28 (ADR-023). Merged since: PR #56 Skills API client, #57 Kanji on API, #58 Vocabulary Explore on API, #59 Guest integration, #60 Learning Path + basic lesson reader. Grammar, Kana and other Vocabulary screens remain labelled demo. Not released. | [Backlog status update](../05-BACKLOG.md) |
 | Backend Kanji v2b foundation | MERGED to `main` (squash commits): #42 `2489845` relations/revision pins/Furigana/Kanji Detail API, #43 `589809c` private stroke storage + Rights-gated delivery, #44 `ab764ee` content pilot fixtures + integration tests. Not released. | [v2b backend](../implementation/JPN-033-kanji-v2b-backend.md), [content pilot](../implementation/JPN-033-kanji-content-pilot.md) |
 | Frontend Kanji UI (v2a + stroke pilot) | Not on `main`. Lives on the PO's local FE branch `jpn-033/features/frontend-kanji-ui`; the stroke pilot is now committed there as `2c6d730` (2026-11-21, local only, 1 commit ahead of `origin`, not pushed). FE integration with the v2b API not done. | — |
 | Backend read-only audit (BE-AUDIT-001) | Done 2026-11-24 by `nichigo-be` as a first trial of the subagent (read-only, working tree stayed clean). Rights gate for stroke delivery verified by reading code and tests only; tests were not run. Stale lines in the v2b note fixed via PR #49. Unverified: storage adapter/validator internals, pilot fixture counts, `contracts/01-API-CONTRACT.md` DTO lines. | [v2b backend](../implementation/JPN-033-kanji-v2b-backend.md) |

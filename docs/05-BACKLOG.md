@@ -54,6 +54,15 @@ The Product Owner approved **feature-based, end-to-end delivery**. Each feature 
 | **Profile and Settings** — JPN-010 is an auth dependency, not a profile ticket | Show supported identity/activity and preferences/account controls. | FE; BE/API/DB only for persisted profile or account changes | Authentication, real progress data, existing theme system | Accurate identity/activity and working controls for supported settings. | Account menu and theme switcher exist; `/profile` and `/settings` are unavailable proposals. | Approve fields, password/account scope and persistence; implement dedicated screens only then. |
 | **Deployment and Release** — JPN-050, JPN-051, JPN-052 | Ship and operate the complete vertical slice. | FE, BE, DB, infra, security, E2E, docs | All required P0 features; JPN-012 only if approved | End-to-end guest→lesson→quiz→account→resume, secure hosting, backup/restore and sign-off. | CI configuration exists; no deployment or release evidence in repository. | Decide release scope, verify hosting/security and complete the release checklist. |
 
+**Status update (verified in Git, 2026-11-29, `main` `08fda7d`).** The "Verified status" column above dates from 2026-11-18; since then the frontend was resumed (ADR-023) and these slices were merged, none released:
+- PR #56: Skills API client with response validation and Kanji clients.
+- PR #57: Kanji overview/detail on the real Skills API (stroke rendering not included).
+- PR #58: Vocabulary Explore on the real Skills API with "Cách dùng"; other Vocabulary screens remain labelled demo. Grammar and Kana remain demo.
+- PR #59: Guest frontend integration: lazy Guest identity, activity, quota display, real bookmarks and Saved page.
+- PR #60: Learning Path on the real API (stations = Chapters, ADR-026), Guest Start Learning unlock with quota, basic lesson reader (JPN-031 basic; no completion, exercises or audio).
+- Chapter 1 content ("Chào hỏi", AI-reviewed and PO-accepted, ADR-024) exists only in the local dev database; nothing is published to a production environment.
+Still not started: JPN-032 Assessment, JPN-040/041 progress and Home, JPN-034 tour, JPN-012 claim, JPN-050–052 deployment.
+
 ### Post-MVP Improvements (ideas, no approved scope)
 
 Recorded by the Product Owner on 2026-11-26. These items are **not part of the MVP**, have no JPN ticket, scope or acceptance criteria, and must not delay MVP delivery. Work starts only after the MVP is published and the Product Owner approves a scope.

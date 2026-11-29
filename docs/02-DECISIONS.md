@@ -30,6 +30,7 @@
 | ADR-026 | APPROVED — RAILWAY STATIONS ARE CHAPTERS (2026-11-28) | Each Railway station represents a Chapter; each Chapter contains its Lessons | Content is organized in topic-based Chapters that progress from easy to hard (Irodori-style framework as reference only, ADR-014); a word is taught in kana before its Kanji. The chapter syllabus itself is not yet approved. |
 | ADR-027 | APPROVED — GUEST CLAIM IN MVP (2026-11-28) | Guest data is claimed into a new account at sign-up only, in one idempotent transaction; logging into an existing account does not merge Guest data in the MVP | Bookmarks are unioned; unlock history is kept; progress keeps completion and best results. Implement after learner progress (JPN-040). Merge on login to an existing account is post-MVP. |
 | ADR-028 | APPROVED — ACCOUNT EMAIL FEATURES (2026-11-28) | Email verification and password reset are required for the beta | The email provider and its cost need a separate Product Owner decision. |
+| ADR-029 | APPROVED — ASSESSMENT CONTRACT CHOICES (2026-11-29) | Unfinished Assessment attempts expire 7 days after the last saved answer; on concurrent saves the server version wins; offline support is minimal (browser-held unsynced answers resent on reconnect, submit only when all answers are saved); Practice is delivered after Assessment within the MVP; Lessons without an Assessment complete via an explicit action in JPN-040 | Default for introductory Lessons: a bank of 8–10 questions with 5 per attempt. Contract: [JPN-032 Assessment contract](implementation/JPN-032-assessment-contract.md). Not implemented. |
 
 ### ADR-015 technical rationale (approved architecture)
 
@@ -51,7 +52,7 @@ The public pointer changes only to a sealed revision of the same stable identity
 5. Public beta date, target audience, performance budget, backup retention/RPO/RTO.
 6. Final public domain, final logo asset and any legal/trademark checks; **product name Nichigo is approved**.
 7. Whether Chapter Review is required and the per-item mastery/review policy; Lesson completion criteria are approved in ADR-016. Chapter Review is not part of the MVP (ADR-025); mastery/review policy still open.
-8. Assessment endpoint/DTO/version/conflict details, deliberate-restart lifecycle and incomplete-attempt retention; the earlier seven-day suggestion was not approved.
+8. Assessment endpoint/DTO/version/conflict details, deliberate-restart lifecycle and incomplete-attempt retention; the earlier seven-day suggestion was not approved. Resolved for the MVP by ADR-029 and the [JPN-032 contract](implementation/JPN-032-assessment-contract.md).
 
 ## Change control
 Product Owner approves product decisions, feature acceptance, release scope and spend. PM maintains PRD and backlog. Engineering may propose technical defaults but must flag material product/security/cost tradeoffs before implementation. Apply the feature workflow in ADR-012 without silently resolving the open questions above.

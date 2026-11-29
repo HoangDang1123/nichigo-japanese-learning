@@ -102,6 +102,21 @@ test("Axios auth contracts, CSRF lifecycle and Redux auth transitions", async ()
     await oldSessionBootstrap;
     assert.equal((await bootstrapCsrf()).token, "new-session-token", "stale bootstrap cannot overwrite the rotated session token");
 
+    // A CSRF 403 on login/register/logout is never replayed automatically (only idempotent Guest/bookmark calls retry).
+    clearCsrfCache();
+    let loginPosts = 0;
+    let csrfFetches = 0;
+    adapter = async (config) => {
+      if (config.url?.endsWith("/csrf")) { csrfFetches += 1; return reply(200, { headerName: "X-CSRF-TOKEN", token: "t" }, config); }
+      loginPosts += 1;
+      return fail(403, { code: "forbidden" }, config);
+    };
+    await assert.rejects(authApi.login(user.email, "password-123"), (error: unknown) => error instanceof ApiError && error.status === 403);
+    assert.equal(loginPosts, 1, "login is not replayed after a CSRF rejection");
+    assert.equal(csrfFetches, 1, "no automatic token refresh for login");
+    await assert.rejects(authApi.register(user.email, "password-123"));
+    assert.equal(loginPosts, 2, "register is not replayed either");
+
     adapter = async (config) => fail(401, { code: "unauthorized" }, config);
     assert.equal(await authApi.currentUser(), null, "me 401 is expected guest");
     adapter = async (config) => { throw new AxiosError("offline", "ERR_NETWORK", config); };

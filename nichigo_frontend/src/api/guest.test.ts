@@ -95,11 +95,42 @@ test("Guest and bookmark clients: endpoints, CSRF, credentials, error codes and 
     await assert.rejects(guest.bookmarksApi.save(ID), (e: unknown) => e instanceof ApiError && e.status === 403 && e.code === "guest_bookmark_limit_reached");
     await assert.rejects(guest.bookmarksApi.save(ID));
     assert.equal(seen.filter((c) => c.url?.endsWith("/auth/csrf")).length, 1, "limit denial does not invalidate the token");
+    assert.equal(seen.filter((c) => c.method === "put").length, 2, "a guest business denial is never retried");
+
+    // CSRF rejection on an idempotent call: fresh token, exactly one retry; a second failure surfaces the error.
+    clearCsrfCache(); seen.length = 0;
+    let puts = 0;
+    handler = (config) => {
+      puts += 1;
+      return puts === 1 ? fail(403, { code: "forbidden", message: "x" }, config) : reply(200, { itemId: ID, saved: true, summary }, config);
+    };
+    assert.equal((await guest.bookmarksApi.save(ID)).saved, true);
+    assert.equal(seen.filter((c) => c.url?.endsWith("/auth/csrf")).length, 2, "token refreshed after the rejection");
+    assert.equal(seen.filter((c) => c.method === "put").length, 2, "retried exactly once");
+    handler = (config) => reply(200, { itemId: ID, saved: false, summary }, config);
+    assert.equal((await guest.bookmarksApi.remove(ID)).saved, false);
+    assert.equal(seen.filter((c) => c.url?.endsWith("/auth/csrf")).length, 2, "refreshed token is reused");
+
+    clearCsrfCache(); seen.length = 0;
     handler = (config) => fail(403, { code: "forbidden", message: "x" }, config);
+    await assert.rejects(guest.bookmarksApi.save(ID), (e: unknown) => e instanceof ApiError && e.status === 403);
+    assert.equal(seen.filter((c) => c.method === "put").length, 2, "retry failure is not retried again");
+    assert.equal(seen.filter((c) => c.url?.endsWith("/auth/csrf")).length, 2);
+    seen.length = 0;
+    await assert.rejects(guest.bookmarksApi.remove(ID));
+    assert.equal(seen.filter((c) => c.method === "delete").length, 2, "DELETE retries once too");
+    seen.length = 0;
+    await assert.rejects(guest.guestApi.activity());
+    assert.equal(seen.filter((c) => c.url === "/api/v1/guest/activity").length, 2, "activity retries once");
+    seen.length = 0;
+    await assert.rejects(guest.guestApi.create());
+    assert.equal(seen.filter((c) => c.url === "/api/v1/guest/session" && c.method === "post").length, 2, "session create retries once");
+
+    // 401 is not a CSRF failure and is not retried.
+    clearCsrfCache(); seen.length = 0;
+    handler = (config) => fail(401, { code: "unauthorized" }, config);
     await assert.rejects(guest.bookmarksApi.save(ID));
-    await assert.rejects(guest.bookmarksApi.save(ID));
-    assert.equal(seen.filter((c) => c.url?.endsWith("/auth/csrf")).length, 2, "a CSRF rejection bootstraps again on the next action");
-    assert.equal(seen.filter((c) => c.method === "put").length, 4, "rejected mutations are not replayed");
+    assert.equal(seen.filter((c) => c.method === "put").length, 1);
     handler = (config) => fail(404, { code: "content_not_found" }, config);
     await assert.rejects(guest.bookmarksApi.save(ID), (e: unknown) => e instanceof ApiError && e.code === "content_not_found");
     handler = (config) => fail(401, { code: "unauthorized" }, config);

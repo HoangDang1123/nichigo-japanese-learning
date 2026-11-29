@@ -8,6 +8,9 @@ import { csrfMutate } from "./auth";
  * match the contract throws `ApiError` with code `invalid_response`.
  */
 
+/** These calls are idempotent: after a CSRF rejection the client fetches a fresh token and retries exactly once. */
+const RETRY_CSRF = { retryOnCsrfFailure: true } as const;
+
 export interface GuestQuotaDto {
   localDate: string;
   timeZone: string;
@@ -95,10 +98,10 @@ export const guestApi = {
   },
   /** Creates the Guest (201) or restores the valid one (200). Called only right before the first stateful action. */
   async create(signal?: AbortSignal): Promise<void> {
-    await csrfMutate<unknown>("POST", "/api/v1/guest/session", undefined, signal);
+    await csrfMutate<unknown>("POST", "/api/v1/guest/session", undefined, signal, RETRY_CSRF);
   },
   async activity(signal?: AbortSignal): Promise<void> {
-    await csrfMutate<unknown>("POST", "/api/v1/guest/activity", {}, signal);
+    await csrfMutate<unknown>("POST", "/api/v1/guest/activity", {}, signal, RETRY_CSRF);
   },
   async quota(signal?: AbortSignal): Promise<GuestQuotaDto> {
     return parseQuota(await apiRequest<unknown>({ url: "/api/v1/guest/quota", method: "GET", signal }));
@@ -118,9 +121,9 @@ export const bookmarksApi = {
     return parseSavedPage(await apiRequest<unknown>({ url: "/api/v1/skills/bookmarks", method: "GET", params, signal }));
   },
   async save(itemId: string, signal?: AbortSignal): Promise<BookmarkMutationDto> {
-    return parseMutation(await csrfMutate<unknown>("PUT", `/api/v1/skills/bookmarks/${encodeURIComponent(itemId)}`, undefined, signal));
+    return parseMutation(await csrfMutate<unknown>("PUT", `/api/v1/skills/bookmarks/${encodeURIComponent(itemId)}`, undefined, signal, RETRY_CSRF));
   },
   async remove(itemId: string, signal?: AbortSignal): Promise<BookmarkMutationDto> {
-    return parseMutation(await csrfMutate<unknown>("DELETE", `/api/v1/skills/bookmarks/${encodeURIComponent(itemId)}`, undefined, signal));
+    return parseMutation(await csrfMutate<unknown>("DELETE", `/api/v1/skills/bookmarks/${encodeURIComponent(itemId)}`, undefined, signal, RETRY_CSRF));
   },
 };

@@ -86,6 +86,17 @@ Số lượng bài, thứ tự, mục tiêu cụ thể và mức JLPT của từ
 
 **Cập nhật kỹ thuật JPN-020–JPN-023:** V4–V8 và JPN-020–JPN-023 đã merge. API công khai chỉ đọc revision đã niêm phong và còn đủ quyền sử dụng. JPN-021 kiểm tra gói biên soạn; JPN-022 cung cấp CLI operator cục bộ để import, review và publish. JPN-023 thêm gói nháp gốc gồm ba Lesson, đã kiểm tra import/publish trong cơ sở dữ liệu cô lập. Chưa có human language/Rights review, curriculum acceptance hoặc publication production. Nền tảng kỹ thuật này **không duyệt** Stage/Chapter syllabus, số lượng Lesson chính thức, cách gán station Railway hoặc bao phủ N5.
 
+## Khung chương trình (Product Owner duyệt hướng, 2026-11-29)
+
+Khung này cụ thể hóa ADR-014 và ADR-026. Danh sách chương có thể điều chỉnh khi soạn; mỗi chương vẫn cần soạn, soát (ADR-024) và Product Owner chấp nhận trước khi xuất bản. Chưa phải cam kết bao phủ N5.
+
+- **Nguyên tắc:** đi từ dễ tới khó; mỗi chương theo một chủ đề giao tiếp; mỗi chương có một danh sách từ vựng, chia thành 2–4 bài; dạy một từ bằng kana trước rồi mới dạy Kanji của từ đó. Mọi từ phải ghi rõ ngữ cảnh dùng: nói với ai, lúc nào, mức thân mật hay lịch sự, khác gì với từ gần nghĩa.
+- **Khung tham khảo:** Irodori (giáo trình lớp của Product Owner), Marugoto, các bài "Easy Japanese" của NHK. Chỉ lấy cấu trúc và chủ đề, không chép nội dung (ADR-014).
+- **Chặng 0 — Kana:** dùng phần Kana hiện có trên giao diện.
+- **Chặng 1 — Nhập môn (chưa có Kanji):** 1. Chào hỏi (đã soạn, gói `nichigo-course-v1` 0.1.0); 2. Giới thiệu bản thân; 3. Hỏi đáp đơn giản (これ/それ, なん, だれ); 4. Cảm ơn, xin lỗi, nhờ vả.
+- **Chặng 2 — N5:** bắt đầu có ngữ pháp và Kanji. Dự kiến: 5. Số đếm, giờ, ngày (Kanji đầu tiên 一二三, 日, 月); 6. Gia đình; 7. Ăn uống (を, 食べます); 8. Đi lại (に/へ, 行きます); tổng cộng khoảng 12–15 chương cho phần cốt lõi N5.
+- **Gói nội dung:** các chương nối tiếp trong cùng package key `nichigo-course-v1` với phiên bản tăng dần, cùng lộ trình `nichigo-beginner-path`.
+
 ## Phạm vi MVP và các quyết định OPEN
 
 Vertical slice ban đầu vẫn là học Hiragana nền tảng, Assessment, phản hồi và tiến độ lưu được, đi cùng các yêu cầu guest/account hiện có trong [PRD](01-PRD.md). Số lượng chữ đầu, audio và tài sản nét viết cụ thể **chưa được duyệt**; kích thước Assessment được cấu hình theo Lesson, thường 5 hoặc 8–10 hoạt động, không ấn định nội dung cụ thể. Không thêm N4+, thi thử đầy đủ, Mini Games hay thuật toán ôn nâng cao vào MVP bằng tài liệu này.

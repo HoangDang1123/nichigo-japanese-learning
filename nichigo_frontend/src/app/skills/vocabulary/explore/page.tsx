@@ -1,5 +1,5 @@
-import { WordBrowser } from "@/components/skills/vocabulary/word-browser";
+import { ExploreBrowser } from "@/components/skills/vocabulary/explore-browser";
 
 export default function VocabularyExplorePage() {
-  return <WordBrowser mode="explore" />;
+  return <ExploreBrowser />;
 }

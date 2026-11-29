@@ -39,6 +39,7 @@
     "src/components/skills/kana/kana-chart-data.test.ts",
     "src/components/skills/kana/kana-drawer.test.tsx",
     "src/components/skills/kana/kana-stroke-guidance.test.tsx",
+    "src/components/skills/vocabulary/explore.test.tsx",
     "src/components/skills/vocabulary/vocabulary-logic.test.ts",
     "src/components/skills/vocabulary/quiz-runner.test.tsx",
     "src/components/skills/vocabulary/study-rail.test.tsx",

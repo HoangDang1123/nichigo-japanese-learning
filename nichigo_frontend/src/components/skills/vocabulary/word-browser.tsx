@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Search, X } from "lucide-react";
 import { EmptyState } from "@/components/states/empty-state";
 import { Button } from "@/components/ui";
-import { VOCABULARY_TOPICS, VOCABULARY_WORDS, getDiscoveryWords } from "./vocabulary-data";
+import { VOCABULARY_TOPICS, VOCABULARY_WORDS } from "./vocabulary-data";
 import { searchWords, stateOf } from "./vocabulary-logic";
 import {
   BookmarkButton,
@@ -21,23 +21,19 @@ import styles from "./vocabulary.module.css";
 
 
 const COPY = {
-  explore: {
-    title: "Khám phá từ vựng",
-    desc: "Tìm theo chữ Nhật, kana, romaji hoặc nghĩa tiếng Việt.",
-    label: "Tìm từ vựng",
-    placeholder: "Ví dụ: 学校, gakkō, ohayo, cảm ơn",
-  },
-  saved: {
-    title: "Từ đã lưu",
-    desc: "Từ bạn đã đánh dấu. Lưu từ không có nghĩa là đã học từ đó.",
-    label: "Tìm trong từ đã lưu",
-    placeholder: "Tìm trong từ đã lưu",
-  },
+  title: "Từ đã lưu",
+  desc: "Từ bạn đã đánh dấu. Lưu từ không có nghĩa là đã học từ đó.",
+  label: "Tìm trong từ đã lưu",
+  placeholder: "Tìm trong từ đã lưu",
 } as const;
 
-export function WordBrowser({ mode }: { mode: "explore" | "saved" }) {
+/**
+ * "Từ đã lưu": prototype on demo data (bookmarks arrive with the Guest slice). Explore uses the real
+ * Skills API in `explore-browser.tsx`.
+ */
+export function WordBrowser() {
   const { bookmarks, progress, toggleBookmark: onToggleBookmark } = useVocabulary();
-  const copy = COPY[mode];
+  const copy = COPY;
   const [query, setQuery] = React.useState("");
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
@@ -48,25 +44,15 @@ export function WordBrowser({ mode }: { mode: "explore" | "saved" }) {
   }, []);
 
   const source = React.useMemo<readonly VocabularyWord[]>(
-    () => (mode === "saved" ? VOCABULARY_WORDS.filter((w) => bookmarks.has(w.id)) : VOCABULARY_WORDS),
-    [mode, bookmarks]
+    () => VOCABULARY_WORDS.filter((w) => bookmarks.has(w.id)),
+    [bookmarks]
   );
-  // Explore with an empty query shows a small curated discovery list instead of the whole catalogue.
-  const isDiscovery = mode === "explore" && query.trim() === "";
-  const results = React.useMemo(
-    () => (isDiscovery ? getDiscoveryWords() : searchWords(query, source)),
-    [isDiscovery, query, source]
-  );
+  const results = React.useMemo(() => searchWords(query, source), [query, source]);
   // A chosen word (also one reached through a related-word link) stays selected while it is
   // available; otherwise fall back to the first result, so unbookmarking in Saved moves on.
   const selected = source.find((w) => w.id === selectedId) ?? results[0] ?? null;
 
-  const selectRelated = (id: string) => {
-    setQuery("");
-    setSelectedId(id);
-  };
-
-  const savedIsEmpty = mode === "saved" && source.length === 0;
+  const savedIsEmpty = source.length === 0;
 
   return (
     <div className={styles.page}>
@@ -75,7 +61,10 @@ export function WordBrowser({ mode }: { mode: "explore" | "saved" }) {
         Từ vựng
       </Link>
       <header className={styles.pageHeader}>
-        <h1 className={styles.pageTitle} ref={headingRef} tabIndex={-1}>{copy.title}</h1>
+        <div className={styles.titleRow}>
+          <h1 className={styles.pageTitle} ref={headingRef} tabIndex={-1}>{copy.title}</h1>
+          <span className={styles.demoBadge}>Dữ liệu minh họa</span>
+        </div>
         <p className={styles.pageDescription}>{copy.desc}</p>
       </header>
 
@@ -113,7 +102,7 @@ export function WordBrowser({ mode }: { mode: "explore" | "saved" }) {
               )}
             </div>
             <p className={styles.resultCount} role="status">
-              {isDiscovery ? `Gợi ý cho bạn · ${results.length} từ` : `${results.length} từ${query ? " phù hợp" : ""}`}
+              {`${results.length} từ${query ? " phù hợp" : ""}`}
             </p>
           </div>
 
@@ -125,7 +114,7 @@ export function WordBrowser({ mode }: { mode: "explore" | "saved" }) {
             />
           ) : (
             <div className={styles.masterDetail}>
-              <ul className={styles.resultList} aria-label={isDiscovery ? "Từ gợi ý" : "Kết quả"}>
+              <ul className={styles.resultList} aria-label="Kết quả">
                 {results.map((w) => {
                   const current = selected?.id === w.id;
                   return (
@@ -176,7 +165,6 @@ export function WordBrowser({ mode }: { mode: "explore" | "saved" }) {
                   <RelatedWords
                     wordId={selected.id}
                     savedIds={bookmarks}
-                    onSelect={mode === "explore" ? selectRelated : undefined}
                   />
                 </article>
               )}

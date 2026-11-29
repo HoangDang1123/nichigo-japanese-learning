@@ -2,7 +2,7 @@
 
 Short, link-first status for the Orchestrator across sessions. **Not a source of truth**: PRD, ADR, contracts and implementation notes win. If this file and Git disagree, verify with Git and fix this file. Do not start the "next" item below without the Product Owner (PO) asking for it.
 
-Last verified: 2026-11-29 against `main` / `origin/main` `08fda7d` (Git history; no open PRs).
+Last verified: 2026-11-29 against `main` / `origin/main` `9588477` (Git history; no open PRs).
 
 ## Workspace
 
@@ -56,4 +56,4 @@ One git stash also exists (`stash@{0}`, from `jpn-041/features/frontend-study-de
 
 ## Next proposed task (not started)
 
-Step B for the Content Import Tool: clarify the Rights review and language review process (who reviews, what evidence, how it is recorded) so that real content can be published. Under discussion with the PO; nothing approved.
+JPN-032 Lesson Assessment, following the approved [Assessment contract](../implementation/JPN-032-assessment-contract.md) and ADR-029: (1) backend by `nichigo-be` (Question entity and package schema 1.2, attempts, autosave, grading, five endpoints); (2) about 30 questions for chapter 1 drafted by the Orchestrator and reviewed by `nichigo-content-review`; (3) assessment UI design for PO approval, then `nichigo-fe`. Then JPN-040 progress and completion. Start only when the PO asks.

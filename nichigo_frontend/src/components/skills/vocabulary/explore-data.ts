@@ -128,3 +128,13 @@ export function errorMessage(error: unknown): string {
   }
   return "Không thể tải từ vựng. Vui lòng thử lại.";
 }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** `?item=` value to open in Explore: only a canonical Item UUID is accepted; anything else is ignored. */
+export function parseFocusId(value: string | null): string | null {
+  return value !== null && UUID_PATTERN.test(value) ? value : null;
+}
+/** Explore with one word's detail opened (used by Saved rows). */
+export function exploreItemHref(itemId: string): string {
+  return `/skills/vocabulary/explore?item=${encodeURIComponent(itemId)}`;
+}

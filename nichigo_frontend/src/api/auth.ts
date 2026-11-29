@@ -39,15 +39,32 @@ export async function bootstrapCsrf(signal?: AbortSignal): Promise<CsrfResponse>
   }
   return waitForCaller(csrfRequest, signal);
 }
-async function mutate<T>(url: string, data?: unknown, signal?: AbortSignal): Promise<T> {
-  const token = await bootstrapCsrf(signal);
-  try {
-    return await apiRequest<T>({ url, method: "POST", data, signal, headers: AxiosHeaders.from({ [token.headerName]: token.token }) });
-  } catch (error) {
-    // Discard a token rejected by the backend; the next user action bootstraps again, without replaying this mutation.
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) clearCsrfCache();
-    throw error;
+export type MutationMethod = "POST" | "PUT" | "DELETE";
+/**
+ * Sends a state-changing request with the session-bound CSRF header. A rejected token is discarded.
+ * By default the mutation is not replayed (auth login/register/logout). Callers whose request is idempotent
+ * (bookmark PUT/DELETE, Guest session/activity) pass `retryOnCsrfFailure`: on a CSRF rejection (403 without a
+ * `guest_` business code) a fresh token is fetched and the same request is sent exactly once more.
+ */
+export async function csrfMutate<T>(
+  method: MutationMethod, url: string, data?: unknown, signal?: AbortSignal, options?: { retryOnCsrfFailure?: boolean },
+): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    const token = await bootstrapCsrf(signal);
+    try {
+      return await apiRequest<T>({ url, method, data, signal, headers: AxiosHeaders.from({ [token.headerName]: token.token }) });
+    } catch (error) {
+      // Discard a token rejected by the backend. Guest business denials (quota, bookmark limit, invalid identity)
+      // say nothing about the token, so it is kept.
+      const rejected = error instanceof ApiError && (error.status === 401 || error.status === 403) && !error.code.startsWith("guest_");
+      if (rejected) clearCsrfCache();
+      const csrfFailure = rejected && error.status === 403;
+      if (!(options?.retryOnCsrfFailure && csrfFailure && attempt === 0) || signal?.aborted) throw error;
+    }
   }
+}
+function mutate<T>(url: string, data?: unknown, signal?: AbortSignal): Promise<T> {
+  return csrfMutate<T>("POST", url, data, signal);
 }
 export const authApi = {
   async currentUser(signal?: AbortSignal) {

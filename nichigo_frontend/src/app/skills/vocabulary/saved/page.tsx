@@ -1,5 +1,5 @@
-import { WordBrowser } from "@/components/skills/vocabulary/word-browser";
+import { SavedBrowser } from "@/components/skills/vocabulary/saved-browser";
 
 export default function VocabularySavedPage() {
-  return <WordBrowser />;
+  return <SavedBrowser />;
 }

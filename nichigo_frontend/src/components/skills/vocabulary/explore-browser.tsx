@@ -118,7 +118,7 @@ export function ExploreBrowserView({ state, demo = false, searchValue, onSearchC
             type="search"
             className={styles.searchInput}
             value={searchValue}
-            placeholder="Ví dụ: 学校, cảm ơn"
+            placeholder="Ví dụ: こんにちは, cảm ơn"
             autoComplete="off"
             onChange={(e) => change(e.target.value)}
           />

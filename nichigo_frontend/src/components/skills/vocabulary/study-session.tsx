@@ -59,6 +59,7 @@ export function StudySessionView({ session, onExit }: { session: StudySession; o
         <p className={styles.sessionMeta}>
           {topic?.title} · Nhóm {session.groupIndex + 1}/{session.groups.length} · {groupIds.length} từ
           {outcomeNote && <span className={styles.outcomeChip}>{outcomeNote}</span>}
+          <span className={styles.demoBadge}>Dữ liệu minh họa</span>
         </p>
       </div>
 

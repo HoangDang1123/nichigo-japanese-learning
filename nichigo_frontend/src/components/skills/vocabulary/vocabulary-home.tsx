@@ -64,7 +64,7 @@ export function VocabularyHome() {
           <span className={styles.entryIcon} aria-hidden="true"><Search size={20} /></span>
           <span className={styles.entryText}>
             <span className={styles.entryTitle}>Khám phá từ vựng</span>
-            <span className={styles.entryDesc}>Tìm theo chữ Nhật, kana, romaji hoặc nghĩa tiếng Việt.</span>
+            <span className={styles.entryDesc}>Tìm theo chữ Nhật hoặc nghĩa tiếng Việt.</span>
           </span>
           <ArrowRight size={18} aria-hidden="true" className={styles.entryArrow} />
         </Link>

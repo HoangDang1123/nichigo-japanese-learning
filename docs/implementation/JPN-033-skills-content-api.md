@@ -88,3 +88,7 @@ Branch `jpn-033/features/frontend-kanji-api`, from `main` at `2f94896` (Slice 0 
 **Verification (2026-11-29, local, from `nichigo_frontend`).** `npm run lint` clean; `npm run type-check` clean; `npm test` 141 pass, 0 fail (107 before: +28 Kanji, +6 LearningTerm); `npm run build` succeeds (`/skills/kanji` static, `/skills/kanji/[itemId]` dynamic). A stale ignored `.next` was removed before the build. Tests use controlled fixtures and server-rendered markup (no DOM): state transitions loading to content / empty / error to Retry, 404 detail, stroke `unavailable` and `metadata_only`, demo flag off and on, missing-field notes. **Not done:** no browser screenshots (Light/Dark, 1440/390/320) and no run against the real Spring Boot backend in this slice; the container-level effects (debounce, abort) are not unit-tested.
 
 **Pending.** Browser/visual QA and real-backend/CORS check with published Kanji; Product Owner review; stroke renderer (blocked on the stroke licensing decision); Flashcards slice.
+
+## Frontend Slice 3: Vocabulary Explore on the real API
+
+`/skills/vocabulary/explore` now reads `GET /skills/items?type=vocabulary` (payload `surface`, `reading`, `glossVi`, `usageNoteVi`). Design, real-vs-demo split and verification are in [JPN-036 note, section "Explore on the real Skills API"](JPN-036-vocabulary-ui-foundation.md). Implemented and locally tested 2026-11-29; not merged. Other Vocabulary screens and Grammar remain demo.

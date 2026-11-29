@@ -45,7 +45,7 @@ nichigo_frontend/
 │   │   │   ├── kana/        # Kana chart, drawer, stroke guidance (+ data adapter, types, mock data, tests)
 │   │   │   ├── category/    # /skills/[category] detail (Kanji demo, "unavailable" placeholders) and its mock data
 │   │   │   ├── kanji/       # /skills/kanji and /skills/kanji/[itemId]: Skills Content API (mapping, list reducer, detail loader, dev-only demo fallback, tests)
-│   │   │   ├── vocabulary/  # Vocabulary feature (provider, logic, data, tests)
+│   │   │   ├── vocabulary/  # Vocabulary feature: Explore on the API (explore-*), plus demo prototype (provider, logic, data, tests)
 │   │   │   ├── grammar/     # Grammar feature (overview, detail, data, logic, tests)
 │   │   │   ├── shared/      # skills-detail.module.css (page chrome) and skills-categories.ts (category metadata), used by more than one area
 │   │   │   └── skills-mock-data.ts, skills-library.*   # legacy; see "Legacy files" below
@@ -117,7 +117,8 @@ All primitives live in `src/components/ui/` with scoped `.module.css`:
 | `/skills` | **Skills directory (backend Directory API; screens behind the cards still demo)** | `SkillsOverview` loads `GET /api/v1/skills` via `src/api/skills.ts` (PR #41), with `SkillsSkeleton` while loading, `ErrorState` with Retry and `EmptyState`. Card metadata comes from `shared/skills-categories.ts`; cards that open a demo screen say so. The Kanji card opens the real-API Kanji screens (not labelled demo). Flashcard endpoints exist in the client but no screen consumes them. |
 | `/skills/kanji`, `/skills/kanji/[itemId]` | **Kanji on the Skills Content API (JPN-033 Slice 2)** | Overview: `skillsApi.items` with search and cursor "Tải thêm"; Detail (dynamic route, real UUIDs): `skillsApi.kanjiDetail` with readings, related Vocabulary and Examples; stroke order shows only a neutral note (no renderer, asset not fetched). Empty API = honest EmptyState; `NEXT_PUBLIC_SKILLS_DEMO_FALLBACK=true` (default off, dev only) shows labelled "Dữ liệu minh họa" Kanji instead. |
 | `/skills/kana` | **Kana reference (demo data)** | Chart, drawer and verified stroke guidance from vendored AnimCJK-derived data. |
-| `/skills/vocabulary` (+ `explore`, `saved`, `study/[topicId]`) | **Vocabulary UI prototype (demo data)** | In-memory state in `VocabularyProvider`, mounted by `app/skills/vocabulary/layout.tsx`; it survives in-app navigation and resets on reload. |
+| `/skills/vocabulary/explore` | **Vocabulary Explore on the Skills Content API (JPN-036 / JPN-033 Slice 3)** | `ExploreBrowser`: `skillsApi.items({type:'vocabulary'})`, debounced search, cursor "Tải thêm", skeleton/error/empty states; shows surface, reading (only if different), meaning and "Cách dùng". No POS/topic/examples/progress/bookmark for real items. Same `NEXT_PUBLIC_SKILLS_DEMO_FALLBACK` flag as Kanji (labelled "Dữ liệu minh họa"). |
+| `/skills/vocabulary` (+ `saved`, `study/[topicId]`) | **Vocabulary UI prototype (demo data, labelled)** | Home, topic study, Quick Check and Saved stay demo and carry a "Dữ liệu minh họa" label. In-memory state in `VocabularyProvider`, mounted by `app/skills/vocabulary/layout.tsx`; it survives in-app navigation and resets on reload. |
 | `/skills/grammar` (+ `[grammarId]`) | **Grammar UI prototype (demo data)** | Filter chips, local search, pattern cards, detail notebook; no persistence. |
 | `/skills/[category]` | **Category detail** | Kanji no longer generated here (own routes above; its old demo branch is unreachable); other categories show an "unavailable" notice. Kana, Vocabulary and Grammar have their own routes. |
 | `/progress` | **Empty State** | Wraps `EmptyState` in `AppShell`. |
@@ -130,7 +131,7 @@ All primitives live in `src/components/ui/` with scoped `.module.css`:
 
 - **Axios Client (`src/api/index.ts`):** Pre-configured with `withCredentials: true`, JSON headers, and typed `ApiError` hierarchy (`configuration_error`, `network_error`, `http_error`, `cancelled`).
 - **Base URL:** Reads `NEXT_PUBLIC_API_BASE_URL` without trailing slash.
-- **Demo fallback flag:** `NEXT_PUBLIC_SKILLS_DEMO_FALLBACK=true` (exact string, default off, set in `.env.local`) lets the Kanji screens show labelled demo content only when the API has no published Kanji. Never enable by default or in CI.
+- **Demo fallback flag:** `NEXT_PUBLIC_SKILLS_DEMO_FALLBACK=true` (exact string, default off, set in `.env.local`) lets the Kanji screens and Vocabulary Explore show labelled demo content only when the API has no published items for an unsearched list. Never enable by default or in CI.
 - **CSRF & Mutations (`src/api/auth.ts`):** Mutations call `bootstrapCsrf()` to obtain `X-CSRF-TOKEN`. Invalidated tokens clear cache automatically.
 - **Redux Store (`src/store/`):** Manages user session state (`user`, `status`, `error`). Use `useAppDispatch` and `useAppSelector` from `src/store/hooks.ts`.
 

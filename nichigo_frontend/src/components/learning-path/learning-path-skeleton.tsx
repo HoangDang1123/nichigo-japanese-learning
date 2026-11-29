@@ -1,7 +1,7 @@
 import { Skeleton, SkeletonRegion } from "../ui/skeleton";
 import styles from "./learning-path-skeleton.module.css";
 
-/** Future JPN-030 published-path loader; the current Railway preview does not mount this. */
+/** Initial-load skeleton of /learn: approximates the hero, the railway and the lesson list of the loaded page. */
 export function LearningPathSkeleton() {
   return <SkeletonRegion label="Đang tải lộ trình học…" className={styles.page}>
     <div className={styles.hero} aria-hidden="true">

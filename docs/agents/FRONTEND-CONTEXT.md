@@ -29,7 +29,7 @@ Always defer to authoritative project documentation for product and architectura
 ```text
 nichigo_frontend/
 ├── src/
-│   ├── api/          # Axios instance, typed ApiError, auth, CSRF (csrfMutate), public Skills content (skills.ts), Guest and bookmark clients (guest.ts)
+│   ├── api/          # Axios instance, typed ApiError, auth, CSRF (csrfMutate), public Skills content (skills.ts), Guest and bookmark clients (guest.ts), Learning Path/Lesson/access/unlock client (learning-path.ts)
 │   ├── app/          # Routes, layouts and framework boundaries only (see section 6 for the routes)
 │   ├── components/   # Shared UI plus feature folders
 │   │   ├── account/  # Account menu dropdown
@@ -38,7 +38,7 @@ nichigo_frontend/
 │   │   ├── home/     # HomeStudyDesk, state adapter, home-skeleton, home.module.css
 │   │   ├── learning/ # LearningTerm glossary popover (shared learning terms)
 │   │   ├── layout/   # AppShell, DesktopSidebar, MobileNav, AppHeader, navigation.ts
-│   │   ├── learning-path/ # Railway journey UI preview, state adapter & skeleton
+│   │   ├── learning-path/ # /learn Railway UI on the real API + basic Lesson reader (data modules, start-lesson hook, skeletons, tests)
 │   │   ├── providers/     # ReduxProvider
 │   │   ├── skills/
 │   │   │   ├── overview/    # /skills directory: SkillsOverview, SkillsSkeleton
@@ -113,7 +113,8 @@ All primitives live in `src/components/ui/` with scoped `.module.css`:
 | Route | Implementation State | Notes |
 |---|---|---|
 | `/` | **Home Study Desk** | Auth-aware desktop layout with Redux session check and skeleton loading adapter. |
-| `/learn` | **Railway Journey Preview** | Presentation preview of ordered learning stages with static empty station panels. |
+| `/learn` | **Learning Path on the real API (JPN-030)** | Railway UI over `GET /learning-paths` + `/{slug}`: stations are published Chapters, lessons of the selected chapter with access (`.../lesson/access`) and the Guest "Bắt đầu học" unlock flow; `?chapter=<id>` preselects a chapter. Streak and review panels stay honest empty states; no progress. See [JPN-030](../implementation/JPN-030-learning-path.md). |
+| `/learn/[pathSlug]/[placementId]` | **Basic Lesson reader (JPN-031 basic)** | Pinned Lesson revision: objectives, vocabulary cards, dialogue turns, safe fallbacks, prev/next. A locked lesson shows no content, only the unlock button. See [JPN-031](../implementation/JPN-031-lesson-reader.md). |
 | `/skills` | **Skills directory (backend Directory API; screens behind the cards still demo)** | `SkillsOverview` loads `GET /api/v1/skills` via `src/api/skills.ts` (PR #41), with `SkillsSkeleton` while loading, `ErrorState` with Retry and `EmptyState`. Card metadata comes from `shared/skills-categories.ts`; cards that open a demo screen say so. The Kanji card opens the real-API Kanji screens (not labelled demo). Flashcard endpoints exist in the client but no screen consumes them. |
 | `/skills/kanji`, `/skills/kanji/[itemId]` | **Kanji on the Skills Content API (JPN-033 Slice 2)** | Overview: `skillsApi.items` with search and cursor "Tải thêm"; Detail (dynamic route, real UUIDs): `skillsApi.kanjiDetail` with readings, related Vocabulary and Examples; stroke order shows only a neutral note (no renderer, asset not fetched). Empty API = honest EmptyState; `NEXT_PUBLIC_SKILLS_DEMO_FALLBACK=true` (default off, dev only) shows labelled "Dữ liệu minh họa" Kanji instead. |
 | `/skills/kana` | **Kana reference (demo data)** | Chart, drawer and verified stroke guidance from vendored AnimCJK-derived data. |
@@ -134,7 +135,7 @@ All primitives live in `src/components/ui/` with scoped `.module.css`:
 - **Base URL:** Reads `NEXT_PUBLIC_API_BASE_URL` without trailing slash.
 - **Demo fallback flag:** `NEXT_PUBLIC_SKILLS_DEMO_FALLBACK=true` (exact string, default off, set in `.env.local`) lets the Kanji screens and Vocabulary Explore show labelled demo content only when the API has no published items for an unsearched list. Never enable by default or in CI.
 - **CSRF & Mutations (`src/api/auth.ts`):** Mutations call `bootstrapCsrf()` to obtain `X-CSRF-TOKEN`. Invalidated tokens clear cache automatically.
-- **Guest identity (`src/lib/guest/`, JPN-011 FE):** a module-level controller (not Redux) created lazily: `GuestBootstrap` (in `ReduxProvider`) detects an existing Guest with `GET /guest/session` for anonymous visitors; `POST /guest/session` only runs inside `guestSession.run()` right before a stateful action (re-create once and retry once on `401 guest_identity_invalid`); `GuestActivity` (in `app/skills/layout.tsx`) sends a silent `POST /guest/activity` at most once per 5 minutes per tab. Signed-in users never call Guest endpoints. Components read it through `useGuest()`; the Guest ID is never handled (HttpOnly cookie). Account menu rows: `components/account/guest-usage.tsx`.
+- **Guest identity (`src/lib/guest/`, JPN-011 FE):** a module-level controller (not Redux) created lazily: `GuestBootstrap` (in `ReduxProvider`) detects an existing Guest with `GET /guest/session` for anonymous visitors; `POST /guest/session` only runs inside `guestSession.run()` right before a stateful action (re-create once and retry once on `401 guest_identity_invalid`); `GuestActivity` (in `app/skills/layout.tsx` and `app/learn/layout.tsx`) sends a silent `POST /guest/activity` at most once per 5 minutes per tab. Signed-in users never call Guest endpoints. Components read it through `useGuest()`; the Guest ID is never handled (HttpOnly cookie). Account menu rows: `components/account/guest-usage.tsx`.
 - **Redux Store (`src/store/`):** Manages user session state (`user`, `status`, `error`). Use `useAppDispatch` and `useAppSelector` from `src/store/hooks.ts`.
 
 ---

@@ -29,7 +29,7 @@ Always defer to authoritative project documentation for product and architectura
 ```text
 nichigo_frontend/
 ├── src/
-│   ├── api/          # Axios instance, typed ApiError, auth, CSRF and public Skills content endpoints (skills.ts)
+│   ├── api/          # Axios instance, typed ApiError, auth, CSRF (csrfMutate), public Skills content (skills.ts), Guest and bookmark clients (guest.ts)
 │   ├── app/          # Routes, layouts and framework boundaries only (see section 6 for the routes)
 │   ├── components/   # Shared UI plus feature folders
 │   │   ├── account/  # Account menu dropdown
@@ -53,7 +53,7 @@ nichigo_frontend/
 │   │   ├── theme-*   # ThemeProvider, ThemeSwitcher
 │   │   └── ui/       # Button, Input, Card, Dialog, Tooltip, Progress, Skeleton
 │   ├── data/         # kana-strokes (vendored AnimCJK-derived JSON, source SVGs, README)
-│   ├── lib/          # Utilities (auth helpers)
+│   ├── lib/          # Utilities (auth helpers); guest/ = Guest identity controller, hooks, bootstrap and activity (JPN-011 FE)
 │   ├── store/        # Redux store and slices (auth-slice, hooks.ts)
 │   └── styles/       # tokens.css, themes.css
 ```
@@ -117,8 +117,9 @@ All primitives live in `src/components/ui/` with scoped `.module.css`:
 | `/skills` | **Skills directory (backend Directory API; screens behind the cards still demo)** | `SkillsOverview` loads `GET /api/v1/skills` via `src/api/skills.ts` (PR #41), with `SkillsSkeleton` while loading, `ErrorState` with Retry and `EmptyState`. Card metadata comes from `shared/skills-categories.ts`; cards that open a demo screen say so. The Kanji card opens the real-API Kanji screens (not labelled demo). Flashcard endpoints exist in the client but no screen consumes them. |
 | `/skills/kanji`, `/skills/kanji/[itemId]` | **Kanji on the Skills Content API (JPN-033 Slice 2)** | Overview: `skillsApi.items` with search and cursor "Tải thêm"; Detail (dynamic route, real UUIDs): `skillsApi.kanjiDetail` with readings, related Vocabulary and Examples; stroke order shows only a neutral note (no renderer, asset not fetched). Empty API = honest EmptyState; `NEXT_PUBLIC_SKILLS_DEMO_FALLBACK=true` (default off, dev only) shows labelled "Dữ liệu minh họa" Kanji instead. |
 | `/skills/kana` | **Kana reference (demo data)** | Chart, drawer and verified stroke guidance from vendored AnimCJK-derived data. |
-| `/skills/vocabulary/explore` | **Vocabulary Explore on the Skills Content API (JPN-036 / JPN-033 Slice 3)** | `ExploreBrowser`: `skillsApi.items({type:'vocabulary'})`, debounced search, cursor "Tải thêm", skeleton/error/empty states; shows surface, reading (only if different), meaning and "Cách dùng". No POS/topic/examples/progress/bookmark for real items. Same `NEXT_PUBLIC_SKILLS_DEMO_FALLBACK` flag as Kanji (labelled "Dữ liệu minh họa"). |
-| `/skills/vocabulary` (+ `saved`, `study/[topicId]`) | **Vocabulary UI prototype (demo data, labelled)** | Home, topic study, Quick Check and Saved stay demo and carry a "Dữ liệu minh họa" label. In-memory state in `VocabularyProvider`, mounted by `app/skills/vocabulary/layout.tsx`; it survives in-app navigation and resets on reload. |
+| `/skills/vocabulary/explore` | **Vocabulary Explore on the Skills Content API (JPN-036 / JPN-033 Slice 3)** | `ExploreBrowser`: `skillsApi.items({type:'vocabulary'})`, debounced search, cursor "Tải thêm", skeleton/error/empty states; shows surface, reading (only if different), meaning and "Cách dùng". Real words have a "Lưu từ" / "Đã lưu" button (JPN-011 FE) and `?item=<uuid>` opens that word. No POS/topic/examples/progress for real items. Same `NEXT_PUBLIC_SKILLS_DEMO_FALLBACK` flag as Kanji (labelled "Dữ liệu minh họa"). |
+| `/skills/vocabulary/saved` | **Saved words on the bookmarks API (JPN-011 FE)** | `SavedBrowser`: `GET /skills/bookmarks` keyset "Tải thêm", server count header, "Bỏ lưu", unavailable entries; empty state when no Guest exists (no request). Demo prototype only behind the dev flag when the real list is empty. |
+| `/skills/vocabulary` (+ `study/[topicId]`) | **Vocabulary UI prototype (demo data, labelled)** | Home, topic study and Quick Check stay demo and carry a "Dữ liệu minh họa" label. In-memory state in `VocabularyProvider`, mounted by `app/skills/vocabulary/layout.tsx`; it survives in-app navigation and resets on reload. |
 | `/skills/grammar` (+ `[grammarId]`) | **Grammar UI prototype (demo data)** | Filter chips, local search, pattern cards, detail notebook; no persistence. |
 | `/skills/[category]` | **Category detail** | Kanji no longer generated here (own routes above; its old demo branch is unreachable); other categories show an "unavailable" notice. Kana, Vocabulary and Grammar have their own routes. |
 | `/progress` | **Empty State** | Wraps `EmptyState` in `AppShell`. |
@@ -133,6 +134,7 @@ All primitives live in `src/components/ui/` with scoped `.module.css`:
 - **Base URL:** Reads `NEXT_PUBLIC_API_BASE_URL` without trailing slash.
 - **Demo fallback flag:** `NEXT_PUBLIC_SKILLS_DEMO_FALLBACK=true` (exact string, default off, set in `.env.local`) lets the Kanji screens and Vocabulary Explore show labelled demo content only when the API has no published items for an unsearched list. Never enable by default or in CI.
 - **CSRF & Mutations (`src/api/auth.ts`):** Mutations call `bootstrapCsrf()` to obtain `X-CSRF-TOKEN`. Invalidated tokens clear cache automatically.
+- **Guest identity (`src/lib/guest/`, JPN-011 FE):** a module-level controller (not Redux) created lazily: `GuestBootstrap` (in `ReduxProvider`) detects an existing Guest with `GET /guest/session` for anonymous visitors; `POST /guest/session` only runs inside `guestSession.run()` right before a stateful action (re-create once and retry once on `401 guest_identity_invalid`); `GuestActivity` (in `app/skills/layout.tsx`) sends a silent `POST /guest/activity` at most once per 5 minutes per tab. Signed-in users never call Guest endpoints. Components read it through `useGuest()`; the Guest ID is never handled (HttpOnly cookie). Account menu rows: `components/account/guest-usage.tsx`.
 - **Redux Store (`src/store/`):** Manages user session state (`user`, `status`, `error`). Use `useAppDispatch` and `useAppSelector` from `src/store/hooks.ts`.
 
 ---

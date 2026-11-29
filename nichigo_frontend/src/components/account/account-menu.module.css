@@ -200,3 +200,32 @@
     display: none;
   }
 }
+
+/* JPN-011 FE: Guest usage rows (anonymous menu state only). */
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-hover);
+}
+
+.usageRow {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.usageRow strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+.usageNote {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-relaxed);
+}

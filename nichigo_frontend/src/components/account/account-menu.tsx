@@ -7,6 +7,7 @@ import { AlertCircle, ChevronDown, LogIn, LogOut, UserPlus, UserRound } from "lu
 import { ApiError } from "@/api";
 import { authErrorMessage, type AuthUser } from "@/api/auth";
 import type { AuthStatus } from "@/store/slices/auth-slice";
+import { GuestUsage } from "./guest-usage";
 import { usePopover } from "@/components/ui/use-popover";
 import styles from "./account-menu.module.css";
 
@@ -92,6 +93,7 @@ export function AccountMenu({ status, user, onLogout, profile }: AccountMenuProp
               </nav>
             </>
           )}
+          {status === "guest" && <GuestUsage />}
           {status === "guest" && (
             <nav className={styles.links} aria-label="Tài khoản">
               <Link href="/login" className={styles.menuLink} onClick={() => close()}>

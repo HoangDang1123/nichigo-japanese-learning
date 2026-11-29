@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowLeft, Search, Volume2, X } from "lucide-react";
 import { skillsApi } from "../../../api/skills";
+import { ExploreBookmark } from "./bookmark-control";
 import { EmptyState } from "../../states/empty-state";
 import { ErrorState } from "../../states/error-state";
 import {
@@ -12,6 +13,7 @@ import {
   exploreQuery,
   exploreReducer,
   summaryText,
+  toExploreEntry,
   type ExploreEntry,
   type ExploreListState,
 } from "./explore-data";
@@ -21,8 +23,14 @@ import styles from "./vocabulary.module.css";
 
 const SEARCH_DEBOUNCE_MS = 350;
 
-/** Container: owns search, cursor pagination and request ordering. Reads only; no Guest identity is created. */
-export function ExploreBrowser() {
+const PINNED_FAILED = "Không mở được từ đã chọn. Từ này có thể không còn khả dụng.";
+
+/**
+ * Container: owns search, cursor pagination and request ordering. Viewing never creates a Guest; only the first save does
+ * (see `ExploreBookmark`). `focusId` (from `?item=`) opens that word's detail even when it is not in the loaded page.
+ */
+export function ExploreBrowser({ focusId = null }: { focusId?: string | null }) {
+  const [pinned, setPinned] = React.useState<{ id: string; entry: ExploreEntry | null; failed: boolean } | null>(null);
   const [input, setInput] = React.useState("");
   const [submitted, setSubmitted] = React.useState("");
   const [attempt, setAttempt] = React.useState(0);
@@ -63,11 +71,27 @@ export function ExploreBrowser() {
     );
   }, [state.nextCursor, state.loadingMore, state.status, state.seq, state.query]);
 
+  // A word opened from Saved may not be on the first page: load it by id (public read, no Guest involved).
+  React.useEffect(() => {
+    if (!focusId) return;
+    const controller = new AbortController();
+    skillsApi.item(focusId, controller.signal).then(
+      (dto) => { const entry = toExploreEntry(dto); setPinned({ id: focusId, entry, failed: entry === null }); },
+      () => { if (!controller.signal.aborted) setPinned({ id: focusId, entry: null, failed: true }); },
+    );
+    return () => controller.abort();
+  }, [focusId]);
+  const pinnedNow = focusId && pinned?.id === focusId ? pinned : null;
+
   const shown = withDemoFallback(state, demoFallbackEnabled(process.env.NEXT_PUBLIC_SKILLS_DEMO_FALLBACK));
   return (
     <ExploreBrowserView
       state={shown.state}
       demo={shown.demo}
+      initialSelectedId={focusId}
+      pinned={pinnedNow?.entry ?? null}
+      pinnedNote={pinnedNow?.failed ? PINNED_FAILED : null}
+      renderBookmark={shown.demo ? undefined : (entry) => <ExploreBookmark key={entry.id} itemId={entry.id} surface={entry.surface} />}
       searchValue={input}
       onSearchChange={setInput}
       onRetry={() => setAttempt((n) => n + 1)}
@@ -80,14 +104,21 @@ export interface ExploreBrowserViewProps {
   state: ExploreListState;
   /** True only for the development-only demo fallback (flag on and the API returned no published vocabulary). */
   demo?: boolean;
+  /** Word to select first (opened from Saved). */
+  initialSelectedId?: string | null;
+  /** That word loaded by id when it is not part of the loaded list. */
+  pinned?: ExploreEntry | null;
+  pinnedNote?: string | null;
+  /** Bookmark control for a real word; omitted for demo words, which never call the API. */
+  renderBookmark?: (entry: ExploreEntry) => React.ReactNode;
   searchValue: string;
   onSearchChange: (value: string) => void;
   onRetry: () => void;
   onLoadMore: () => void;
 }
 
-export function ExploreBrowserView({ state, demo = false, searchValue, onSearchChange, onRetry, onLoadMore }: ExploreBrowserViewProps) {
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+export function ExploreBrowserView({ state, demo = false, initialSelectedId = null, pinned = null, pinnedNote = null, renderBookmark, searchValue, onSearchChange, onRetry, onLoadMore }: ExploreBrowserViewProps) {
+  const [selectedId, setSelectedId] = React.useState<string | null>(initialSelectedId);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const inputId = React.useId();
   const searching = state.query !== "";
@@ -95,7 +126,9 @@ export function ExploreBrowserView({ state, demo = false, searchValue, onSearchC
   React.useEffect(() => { headingRef.current?.focus(); }, []);
 
   // A chosen word stays selected while it is loaded; otherwise the first result (also after a new search).
-  const selected = state.items.find((w) => w.id === selectedId) ?? state.items[0] ?? null;
+  const selected = state.items.find((w) => w.id === selectedId)
+    ?? (pinned && pinned.id === selectedId ? pinned : null)
+    ?? state.items[0] ?? null;
   const change = (value: string) => { onSearchChange(value); setSelectedId(null); };
 
   return (
@@ -138,6 +171,8 @@ export function ExploreBrowserView({ state, demo = false, searchValue, onSearchC
           <strong>{DEMO_LABEL}</strong> — đây không phải từ vựng đã xuất bản. Chỉ hiển thị khi bật chế độ phát triển.
         </p>
       )}
+
+      {pinnedNote && selectedId !== null && <p className={styles.pinnedNote} role="status">{pinnedNote}</p>}
 
       {state.status === "loading" && <ExploreSkeleton />}
 
@@ -196,7 +231,7 @@ export function ExploreBrowserView({ state, demo = false, searchValue, onSearchC
                 </div>
               )}
             </div>
-            {selected && <ExploreDetail entry={selected} />}
+            {selected && <ExploreDetail entry={selected} bookmark={renderBookmark?.(selected)} />}
           </div>
         </>
       )}
@@ -204,12 +239,13 @@ export function ExploreBrowserView({ state, demo = false, searchValue, onSearchC
   );
 }
 
-/** Detail panel: only what the public contract provides. No POS, topic, examples, relations, progress or bookmark. */
-function ExploreDetail({ entry }: { entry: ExploreEntry }) {
+/** Detail panel: only what the public contract provides (no POS, topic, examples, relations or progress), plus the bookmark control for real words. */
+function ExploreDetail({ entry, bookmark }: { entry: ExploreEntry; bookmark?: React.ReactNode }) {
   const usageId = `usage-${entry.id}`;
   return (
     <article className={styles.detail} aria-label={`Chi tiết từ ${entry.surface}`}>
       <div className={styles.wordTools}>
+        {bookmark}
         <span className={styles.toolSpacer} />
         <span className={styles.muted}>Chưa có âm thanh</span>
         <button

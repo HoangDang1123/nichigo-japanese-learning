@@ -75,6 +75,10 @@ Use `--color-skeleton-base` and `--color-skeleton-highlight` from the centralize
 
 The Home Study Desk composition follows its welcome, resume, activity, recommendations, goal and quick-access layout during the existing auth session check. Railway and Skills compositions are available for future published-content loading, but their current static preview/empty routes do not mount them. Stable AppShell branding and navigation remain visible. When initial loading resolves, render actual content, a confirmed empty state or a distinct unavailable/error state. During background refresh, retain valid content with a small pending indicator where possible. See [JPN-UI-003 implementation notes](implementation/JPN-UI-003-skeleton-system.md) and the [root agent policy](../AGENTS.md#ui-loading-states-and-skeleton-policy).
 
+## Kana entry pad (DELEGATED — PENDING PO REVIEW)
+
+Reusable pattern from JPN-032 (`nichigo_frontend/src/components/assessment/kana-input.tsx`), added under ADR-031 delegation and not PO-approved: a text input for kana answers with an on-screen pad (hiragana and katakana tabs, gojūon plus voiced, small kana, ー、。, space and backspace) that is open by default and collapsible. The device IME and normal typing keep working; the input disables autocomplete, autocorrect, autocapitalize and spellcheck, and a hint reminds the learner to pick the kana form if the IME converts to Kanji. Details and open points: [JPN-032 frontend note](implementation/JPN-032-assessment-frontend.md).
+
 ## Japanese editorial / calligraphy usage
 - A restrained paper/washi feel through warm backgrounds and fine dividers; no heavy faux textures that hurt readability.
 - Chapter numbering, vertical rhythm, typographic hierarchy, subtle asymmetry and grid-aware composition can evoke Japanese books/stationery.

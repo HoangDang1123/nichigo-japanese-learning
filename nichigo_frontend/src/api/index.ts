@@ -3,7 +3,7 @@ import axios, { AxiosError, type AxiosInstance, type AxiosRequestConfig } from "
 export interface ApiErrorBody { code?: string; message?: string }
 export type ApiErrorCategory = "configuration_error" | "network_error" | "http_error" | "cancelled";
 export class ApiError extends Error {
-  constructor(public readonly category: ApiErrorCategory, public readonly status: number, public readonly code: string, message: string) {
+  constructor(public readonly category: ApiErrorCategory, public readonly status: number, public readonly code: string, message: string, public readonly body?: unknown) {
     super(message);
     this.name = "ApiError";
   }
@@ -28,7 +28,7 @@ apiClient.interceptors.response.use((response) => response, (error: unknown) => 
     const body = error.response?.data;
     return Promise.reject(new ApiError(status ? "http_error" : "network_error", status,
       body?.code ?? (status ? `http_${status}` : "network_error"),
-      body?.message ?? (status ? "Yêu cầu chưa thể hoàn tất. Vui lòng thử lại." : "Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.")));
+      body?.message ?? (status ? "Yêu cầu chưa thể hoàn tất. Vui lòng thử lại." : "Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại."), body));
   }
   return Promise.reject(new ApiError("network_error", 0, "network_error", "Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại."));
 });

@@ -9,6 +9,9 @@ import styles from "./app-shell.module.css";
 
 const icons = [House, Compass, GraduationCap, Sparkles, Gamepad2, ChartNoAxesCombined, CircleUserRound, Settings] as const;
 
+/** Tour anchors (JPN-034): only the links the spotlight tour points at carry a `data-tour` attribute. */
+const tourTarget = (href: string) => (href === "/learn" ? "nav-learn" : href === "/skills" ? "nav-skills" : undefined);
+
 export function DesktopSidebar({ collapsed, onToggle, pathname }: { collapsed: boolean; onToggle: () => void; pathname: string }) {
   const handleNavigationKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>("a[href]"));
@@ -44,7 +47,7 @@ export function DesktopSidebar({ collapsed, onToggle, pathname }: { collapsed: b
           const active = isActivePath(pathname, item.href);
           const content = <><Icon size={19} strokeWidth={1.8} aria-hidden="true" /><span className={styles.navLabel}>{item.label}</span></>;
           return item.available ? (
-            <Link key={item.label} href={item.href} aria-current={active ? "page" : undefined}
+            <Link key={item.label} href={item.href} aria-current={active ? "page" : undefined} data-tour={tourTarget(item.href)}
               className={`${styles.navItem} ${active ? styles.navActive : ""}`} title={collapsed ? item.label : undefined}>
               {content}
             </Link>

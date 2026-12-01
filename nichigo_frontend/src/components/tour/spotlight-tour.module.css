@@ -1,0 +1,71 @@
+/* Spotlight tour (JPN-034): semantic tokens only. The scrim colour matches the shared dialog overlay (ui/dialog.module.css). */
+.backdrop { position: fixed; inset: 0; z-index: 1500; background: transparent; }
+
+/* The highlight sits over the real target; its huge box-shadow dims everything else, so the target stays visible and unchanged. */
+.highlight {
+  position: fixed;
+  z-index: 1501;
+  box-sizing: border-box;
+  border: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 100vmax rgba(26, 31, 33, 0.55);
+  pointer-events: none;
+  transition: left var(--duration-normal) var(--easing-default), top var(--duration-normal) var(--easing-default),
+    width var(--duration-normal) var(--easing-default), height var(--duration-normal) var(--easing-default);
+}
+
+.popover {
+  --tour-arrow-size: 0.75rem;
+  position: fixed;
+  z-index: 1502;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(20rem, calc(100vw - 2 * var(--space-3)));
+  padding: var(--space-4);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-hover);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 var(--space-2) var(--space-6) var(--color-primary-subtle);
+  opacity: 0;
+  pointer-events: none;
+}
+.popoverReady { opacity: 1; pointer-events: auto; transition: opacity var(--duration-fast) var(--easing-out); }
+.popover:focus { outline: none; }
+.popover:focus-visible { outline: var(--border-width-thick) solid var(--color-focus); outline-offset: 2px; }
+
+.arrow {
+  position: absolute;
+  width: var(--tour-arrow-size);
+  height: var(--tour-arrow-size);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-hover);
+  transform: rotate(45deg);
+}
+.popover[data-side="bottom"] .arrow { top: calc(var(--tour-arrow-size) / -2 - var(--border-width)); left: calc(var(--tour-arrow-offset, 50%) - var(--tour-arrow-size) / 2); border-right: 0; border-bottom: 0; }
+.popover[data-side="top"] .arrow { bottom: calc(var(--tour-arrow-size) / -2 - var(--border-width)); left: calc(var(--tour-arrow-offset, 50%) - var(--tour-arrow-size) / 2); border-left: 0; border-top: 0; }
+.popover[data-side="right"] .arrow { left: calc(var(--tour-arrow-size) / -2 - var(--border-width)); top: calc(var(--tour-arrow-offset, 50%) - var(--tour-arrow-size) / 2); border-right: 0; border-top: 0; }
+.popover[data-side="left"] .arrow { right: calc(var(--tour-arrow-size) / -2 - var(--border-width)); top: calc(var(--tour-arrow-offset, 50%) - var(--tour-arrow-size) / 2); border-left: 0; border-bottom: 0; }
+
+.progress { margin: 0; font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
+.title { margin: 0; font-size: var(--font-size-base); font-weight: var(--font-weight-bold); line-height: var(--line-height-tight); }
+.body { margin: 0; font-size: var(--font-size-sm); line-height: var(--line-height-normal); color: var(--color-text); overflow-wrap: anywhere; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+.spacer { flex: 1 1 0; }
+.actions button { min-height: 2.5rem; padding: var(--space-1) var(--space-3); font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); border-radius: var(--radius-md); cursor: pointer; }
+.actions button:focus-visible { outline: var(--border-width-thick) solid var(--color-focus); outline-offset: 2px; }
+.primary { color: var(--color-on-primary); background: var(--color-primary); border: var(--border-width) solid var(--color-primary); }
+.primary:hover { background: var(--color-primary-hover); }
+.secondary { color: var(--color-text); background: var(--color-surface); border: var(--border-width) solid var(--color-border-hover); }
+.secondary:hover { background: var(--color-surface-hover); }
+.skip { color: var(--color-text-muted); background: transparent; border: var(--border-width) solid transparent; }
+.skip:hover { color: var(--color-text); background: var(--color-surface-hover); }
+
+@media (prefers-reduced-motion: reduce) {
+  .highlight, .popoverReady { transition: none; }
+}

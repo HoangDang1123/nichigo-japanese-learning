@@ -28,6 +28,7 @@ Tài liệu này mô tả **code đã triển khai** trong repository, khác v�
 | JPN-033 Kanji v2b backend | Relationships, Furigana and Kanji Detail merged via PR #42; private JSON stroke delivery merged via PR #43. Production mount, asset Rights and FE integration pending | [JPN-033-kanji-v2b-backend.md](JPN-033-kanji-v2b-backend.md) |
 | JPN-033 Kanji content pilot | Unreviewed package 1.1, synthetic stroke fixtures and isolated Backend flow test; no production clearance or release | [JPN-033-kanji-content-pilot.md](JPN-033-kanji-content-pilot.md) |
 | JPN-032 | Lesson Assessment contract (MVP): questions in package 1.2, attempts, autosave, server grading, 7-day unfinished-attempt retention; approved 2026-11-29, not implemented | [JPN-032-assessment-contract.md](JPN-032-assessment-contract.md) |
+| JPN-034 | Spotlight onboarding tour (frontend only): dim overlay, anchored popover, Back/Next/Skip/Finish, keyboard, replay from the account menu; implemented and locally tested, no browser/visual verification, delegated choices pending PO review; not pushed or merged | [JPN-034-spotlight-tour.md](JPN-034-spotlight-tour.md) |
 | JPN-041 | Home Study Desk frontend presentation; progress integration pending | [JPN-041-home-study-desk.md](JPN-041-home-study-desk.md) |
 
 ## Workflow và mức độ xác nhận

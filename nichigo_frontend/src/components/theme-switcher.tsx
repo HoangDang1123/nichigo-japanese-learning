@@ -45,7 +45,7 @@ export function ThemeSwitcher() {
   };
 
   return (
-    <div className={styles.root} ref={rootRef}>
+    <div className={styles.root} ref={rootRef} data-tour="theme-switcher">
       <button
         ref={triggerRef}
         type="button"

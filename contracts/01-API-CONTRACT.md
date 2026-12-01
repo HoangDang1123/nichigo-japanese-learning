@@ -23,7 +23,10 @@
 | JPN-011 (merged, PR #35) | `GET /lessons/{slug}/access`; `POST /lessons/{slug}/unlock`; Path-placement access/unlock variants | Guest/User as specified | Actor-specific status and atomic first unlock of stable Lesson identity |
 | JPN-011 (merged, PR #35) | `PUT/DELETE/GET /skills/bookmarks/{itemId}`; `GET /skills/bookmarks`; `GET /skills/bookmarks/summary` | Guest/User | Canonical Item Saved state, shared Guest limit and server-calculated count |
 | APPROVED, NOT IMPLEMENTED | Assessment start/resume, autosave, submit, restart, summary | Guest with Lesson unlock / User | See [JPN-032 Assessment contract](../docs/implementation/JPN-032-assessment-contract.md) |
-| PENDING CONTRACT | Lesson completion and progress | Guest/User | Completion independent of unlock, bookmarks and mastery; latest/best Assessment results |
+| DELEGATED CONTRACT, NOT IMPLEMENTED | Lesson completion (explicit and on Assessment pass), learner progress, last-opened Lessons | Guest with Lesson unlock / User | See [JPN-040 progress contract](../docs/implementation/JPN-040-progress-contract.md) (pending PO review, ADR-031) |
+| DELEGATED CONTRACT, NOT IMPLEMENTED | Practice: bank questions with immediate feedback, no score | Guest with Lesson unlock / User | See [Practice contract](../docs/implementation/JPN-032-practice-contract.md) (pending PO review, ADR-031) |
+| DELEGATED CONTRACT, NOT IMPLEMENTED | Guest data claim at sign-up | Guest becoming User | See [JPN-012 claim contract](../docs/implementation/JPN-012-guest-claim-contract.md) (pending PO review, ADR-031) |
+| DELEGATED CONTRACT, NOT IMPLEMENTED | Email verification and password reset (provider-neutral) | User / anonymous for reset | See [account email contract](../docs/implementation/ADR-028-account-email-contract.md) (pending PO review, ADR-031) |
 | GET | `/tour/status` | Guest/User | Tour state |
 | PUT | `/tour/status` | Guest/User | Mark skipped/completed/in-progress |
 | POST | `/internal/import/validate` | Operator | Proposed HTTP transport only; JPN-022 uses a local operator CLI |

@@ -3,12 +3,13 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { AlertCircle, ChevronDown, LogIn, LogOut, UserPlus, UserRound } from "lucide-react";
+import { AlertCircle, ChevronDown, CircleHelp, LogIn, LogOut, UserPlus, UserRound } from "lucide-react";
 import { ApiError } from "@/api";
 import { authErrorMessage, type AuthUser } from "@/api/auth";
 import type { AuthStatus } from "@/store/slices/auth-slice";
 import { GuestUsage } from "./guest-usage";
 import { usePopover } from "@/components/ui/use-popover";
+import { requestTourReplay } from "@/components/tour/spotlight-tour";
 import styles from "./account-menu.module.css";
 
 interface AccountMenuProps {
@@ -57,6 +58,7 @@ export function AccountMenu({ status, user, onLogout, profile }: AccountMenuProp
         ref={triggerRef}
         type="button"
         className={styles.trigger}
+        data-tour="account"
         aria-label={busy ? "Đang kiểm tra tài khoản" : authenticated ? `Tài khoản ${user.email}` : status === "unavailable" ? "Tài khoản, chưa thể kết nối" : "Tài khoản khách"}
         aria-expanded={open}
         aria-controls={id}
@@ -104,6 +106,11 @@ export function AccountMenu({ status, user, onLogout, profile }: AccountMenuProp
               </Link>
             </nav>
           )}
+          <nav className={styles.links} aria-label="Trợ giúp">
+            <button type="button" className={styles.menuLink} onClick={() => { close(); requestTourReplay(); }}>
+              <CircleHelp size={17} strokeWidth={1.8} aria-hidden="true" /> Xem lại hướng dẫn
+            </button>
+          </nav>
           {logoutError && <p className={styles.error} role="alert">{logoutError}</p>}
         </div>
       )}

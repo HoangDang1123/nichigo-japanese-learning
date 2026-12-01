@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logout } from "@/store/slices/auth-slice";
+import { SpotlightTour } from "@/components/tour/spotlight-tour";
 import { AppHeader } from "./app-header";
 import { DesktopSidebar } from "./desktop-sidebar";
 import styles from "./app-shell.module.css";
@@ -44,6 +45,7 @@ export function AppShell({ children, title, hideSidebar = false }: AppShellProps
           onLogout={async () => { await dispatch(logout()).unwrap(); }} />
         <main id="main-content" className={styles.main} tabIndex={-1}>{children}</main>
       </div>
+      <SpotlightTour pathname={pathname} ready={status !== "checking"} signedIn={status === "authenticated"} />
     </div>
   );
 }

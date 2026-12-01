@@ -28,7 +28,7 @@ export function MobileNav({ pathname }: { pathname: string }) {
     <div className={styles.mobileNav}>
       <button ref={triggerRef} type="button" className={styles.menuButton}
         aria-label="Mở menu điều hướng" aria-haspopup="dialog" aria-expanded={open}
-        aria-controls="nichigo-mobile-menu" onClick={openMenu}>
+        aria-controls="nichigo-mobile-menu" onClick={openMenu} data-tour="menu-button">
         <Menu size={21} strokeWidth={1.8} aria-hidden="true" />
       </button>
       <dialog id="nichigo-mobile-menu" ref={dialogRef} className={styles.mobileDialog}

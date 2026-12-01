@@ -29,7 +29,7 @@ export function GuestUsageView({ identity, quota, summary, failed }: GuestUsageV
   const quotaText = quota ? `${quota.remaining} / ${quota.dailyLimit}` : null;
   const savedText = summary && summary.maxSaved !== null ? `${summary.savedCount} / ${summary.maxSaved}` : null;
   return (
-    <div className={styles.usage} aria-label="Mức sử dụng của khách" role="group">
+    <div className={styles.usage} aria-label="Mức sử dụng của khách" role="group" data-tour="guest-quota">
       <p className={styles.usageRow}>Mở bài mới hôm nay: <strong>{valueText(identity, quotaText, failed)}</strong></p>
       <p className={styles.usageRow}>Từ đã lưu: <strong>{valueText(identity, savedText, failed)}</strong></p>
       <p className={styles.usageNote}>{RESET_NOTE}</p>

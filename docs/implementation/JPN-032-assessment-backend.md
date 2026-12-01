@@ -1,0 +1,54 @@
+# JPN-032 BE-1 — Assessment content model (Backend)
+
+**Status: IMPLEMENTED and LOCALLY VERIFIED for BE-1 only** (branch `jpn-032/features/backend-assessment-content`; not pushed, no PR, no CI evidence, not merged, not released). Product rules are in the approved [Assessment contract](JPN-032-assessment-contract.md) and ADR-015, 020, 024, 029, 030, 031; this note records only what BE-1 built. Attempts, grading, public Assessment endpoints, Practice and learner progress (BE-2/BE-3, JPN-040) are **not implemented**.
+
+## Scope delivered
+
+| Area | What exists |
+| --- | --- |
+| Canonical entity | `questions` (stable key, kind, JSONB payload, `rights_id`, editorial status, `edit_version`, `published_revision`, `withdrawn_at`) and sealed `question_revisions`, same lifecycle as Items |
+| Lesson assessment | Editable `lesson_assessments` + ordered `lesson_assessment_questions`; frozen `lesson_revision_assessments` + `lesson_revision_assessment_questions` with exact Question revision pins |
+| Package schema 1.2 | `content/schemas/v1_2/` (copy of 1.1 plus `question*.schema.json` and the Lesson `assessment` block); `1.0`/`1.1` untouched |
+| Import | `questions.json` imported as drafts before Lessons; ownership and edit-version rules as for Items; Lesson assessment reconciled |
+| Review / publish | `language review question`, `publish question`; Lesson publish pins Questions as `question:<key>=<revision>` |
+| Operator CLI | No new command: `language`, `publish`, `preview`, `inspect publication` accept kind `question` |
+| Examples | `content/examples/v1_2/valid` and five fixtures in `content/examples/v1_2/invalid` |
+
+Main files: `db/migration/V11__assessment_questions.sql`; in `com.nichigo.api.contentimport`: `CanonicalContentValidator`, `ContentPackageValidator`, `ContentSchemaValidator`, `ContentImportService`, `ContentPublicationService`, `ContentReviewService`, `ContentReferenceResolver`, `JdbcContentReferenceResolver`, `ContentOperatorCli` (table name only). Contract text: [package contract §1.2](../../contracts/02-CONTENT-PACKAGE-CONTRACT.md), [runbook](JPN-022-operator-runbook.md).
+
+## Behaviour
+
+- **Validation** (offline and DB-aware): closed schemas per kind, bounds 2–6 options/pairs, 2–8 segments, unique inner keys, `correctOptionKey` exists, exactly one `［＿］` slot, fill-blank either text answers or choice options (never both), `explanationVi` required, `itemRefs` must resolve, ADR-030 kana-only `acceptedAnswers`, `passPercent` exactly 80, `size` and bank bounds, bank keys resolve to declared or existing Questions, kind change of an existing key rejected.
+- **Publish gate:** a Lesson with an assessment cannot be published unless every bank Question has a sealed revision at or below its published pointer, is not withdrawn and has cleared Rights at that moment; the same checks run again in the sealing trigger. A Question can only be published after language review of its current `edit_version`; any re-import bumps the version and expires the review.
+- **No leak:** no existing public DTO or query reads the new tables. `AssessmentContentIntegrationTest.publicReadsNeverExposeAnswersExplanationsOrQuestionKeys` asserts that Lesson, Path, placement, Path list, Skills directory and Skills kana responses contain none of the Question fields or keys. No public Assessment endpoint was added.
+- **Schema functions for BE-2:** `question_revision_public(question, revision)` and `lesson_assessment_available(lesson, revision)` (assessment exists and every pinned Question revision is still eligible).
+
+## Verification (local, 2026-12-02)
+
+Environment: Java 25 (`JAVA_HOME` repointed because the configured JDK 20 path no longer exists; the project targets 21), PostgreSQL 17.4 on localhost, isolated schema `jpn021_be1_run1` created and dropped by this task, plus per-test schemas created and dropped by the migration test. No production or user data.
+
+- `./mvnw test` (full suite): 109 tests, 0 failures, 1 error, 1 skipped.
+  - The one error is `KanjiContentPilotIntegrationTest` ("Invalid stroke asset"): it is environmental and unrelated to this change. In this Windows working tree the stroke fixtures under `content/pilots/jpn-033-kanji-v2b/stroke-fixtures` are checked out with CRLF line endings, so their SHA-256 no longer matches the checksums in `package/media.csv`; the LF-normalised hashes match. CI (Linux) is expected to be unaffected; this was not verified on the unmodified branch because Git write operations were not allowed.
+  - The one skip is the pre-existing Linux-only symlink assertion in `StrokeAssetSecurityTest`.
+- New tests, all passing: `AssessmentQuestionValidatorTest` (15, no DB), `AssessmentContentIntegrationTest` (11), `AssessmentMigrationV11Test` (1; populated V10 database upgraded to V11, then sealing, immutability, pass-percent, empty-bank, revoked-Rights and entity-kind rules). Existing Item pipeline, 1.0/1.1 Kanji and Guest tests still pass, which covers 1.0/1.1 backward compatibility together with the 1.0/1.1/1.2-relabel assertions in the new validator test.
+- `git diff --check`: clean (see report).
+- Not verified: CI, Linux, performance at scale, concurrent publication of Lessons with assessments (existing concurrency tests cover Items only), real Vietnamese/Japanese language quality, Rights of the example content (NichiGo-original illustrative text, no clearance claimed).
+
+## Decisions delegated to the implementer — PENDING PO REVIEW
+
+1. **Pin names.** Lesson publication pins Questions as `question:<question-key>=<revision>`; Item pins stay bare keys (mirrors the existing `item:` edge prefix).
+2. **Question Rights loss does not hide the Lesson.** `lesson_revision_public` and `path_revision_public` are unchanged, so a Lesson stays readable when a pinned Question loses Rights; only `lesson_assessment_available` turns false. This follows the contract text (Rights loss stops attempts; historical results remain) but differs from Items, where Rights loss hides the whole Lesson.
+3. **Stale pins.** A pin may be older than the Question's published pointer as long as that revision is still eligible (same as Item edge pins).
+4. **`itemRefs` are validated only at import** (must resolve, no duplicates); they are not pinned and do not gate Question or Lesson publication.
+5. **Kana character set (ADR-030):** hiragana U+3041–3096 and U+309D–309E, katakana U+30A1–30FA and U+30FD–30FE, `ー`, `、`, `。`, `・`, ASCII space and U+3000; at least one kana letter required; half-width kana, combining marks and the double hyphen U+30A0 are rejected; duplicate entries rejected.
+6. **Limits** not fixed by the contract: bank 1–100, `size` 1–100, `acceptedAnswers` 1–20 entries of at most 100 characters, prompts 500, explanation 1000, option/pair/segment text 300 characters, `itemRefs` at most 20, choice-based fill-blank options 2–6.
+7. **Reimport semantics:** a 1.2 Lesson record replaces or removes its draft assessment; a 1.0/1.1 Lesson record leaves it untouched (same precedent as Item edges). Questions are never deleted by import.
+8. **Draft question keys** share one global namespace (`questions.stable_key`), ownership kind `question`.
+9. **`pass_percent = 80` is a database CHECK** because the contract fixes it for v1; changing it later needs a migration.
+
+## Limitations and open items
+
+- No attempt tables, grading, normalization of answers, public endpoints, retention job or Guest/User ownership (BE-2/BE-3, JPN-040).
+- Withdrawal of a Question is possible only through the existing `withdrawn_at` column; there is still no operator withdrawal command (same limitation as other kinds).
+- No Question content has been reviewed by a human; the example package is illustrative and must not be published to learners. Rights clearance and language review remain human actions.
+- Frontend and API contract (`contracts/01-API-CONTRACT.md`) need no change in BE-1 because no endpoint was added.

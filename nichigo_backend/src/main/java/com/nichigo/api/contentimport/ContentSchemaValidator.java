@@ -5,7 +5,9 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
@@ -22,10 +24,14 @@ public final class ContentSchemaValidator {
         String folder = switch (version) {
             case "1.0" -> "v1";
             case "1.1" -> "v1_1";
+            case "1.2" -> "v1_2";
             default -> throw new IllegalArgumentException("Unsupported package schema version.");
         };
-        for (String name : new String[]{"manifest", "item", "rights", "media", "lesson", "path",
-                "kana", "vocabulary", "grammar", "kanji", "example", "dialogue"}) {
+        List<String> names = new ArrayList<>(List.of("manifest", "item", "rights", "media", "lesson", "path",
+                "kana", "vocabulary", "grammar", "kanji", "example", "dialogue"));
+        if (version.equals("1.2")) names.addAll(List.of("question", "question-single-choice",
+                "question-matching-pairs", "question-fill-blank", "question-ordering", "question-typed-answer"));
+        for (String name : names) {
             String resource = "content/schemas/" + folder + "/" + name + ".schema.json";
             try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
                 if (input == null) throw new IllegalStateException("Missing schema: " + resource);

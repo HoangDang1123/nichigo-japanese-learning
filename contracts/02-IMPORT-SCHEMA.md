@@ -29,6 +29,9 @@ vocab-001,N5,学生,がくせい,học sinh / sinh viên,original-team,original,
 
 This is an **illustrative partial lesson**, not publish-ready complete content. Each referenced item must exist and have review/license metadata before publish.
 
+## Package schema versions
+The `schemaVersion: "1.0"` examples above are illustrative drafts. The implemented package formats (`1.0`, `1.1`, and `1.2` with `questions.json` and the Lesson `assessment` block) are specified in [02-CONTENT-PACKAGE-CONTRACT.md](02-CONTENT-PACKAGE-CONTRACT.md) with closed-field schemas under `content/schemas/`; the Question payload per kind and the kana-only answer rule (ADR-030) are defined there.
+
 ## Validation
 - Required stable IDs, supported schemaVersion, no duplicate item order/IDs, valid reference IDs.
 - UTF-8 CSV, clear escaped commas/newlines, normalized Unicode and locale fields.

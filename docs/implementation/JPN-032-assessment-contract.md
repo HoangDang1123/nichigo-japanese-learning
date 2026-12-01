@@ -1,6 +1,6 @@
 # JPN-032 — Lesson Assessment contract (MVP)
 
-**Status: APPROVED CONTRACT (Product Owner, 2026-11-29). NOT IMPLEMENTED.** This is the single home for the Assessment API, content and lifecycle contract. Product rules come from [ADR-016, ADR-020, ADR-021, ADR-025 and ADR-029](../02-DECISIONS.md); this note does not change them. Practice (immediate-feedback exercises without a score) is approved by ADR-020 but is delivered after Assessment in a separate contract (ADR-029).
+**Status: APPROVED CONTRACT (Product Owner, 2026-11-29). NOT IMPLEMENTED.** This is the single home for the Assessment API, content and lifecycle contract. Product rules come from [ADR-016, ADR-020, ADR-021, ADR-025, ADR-029 and ADR-030](../02-DECISIONS.md); this note does not change them. Practice (immediate-feedback exercises without a score) is approved by ADR-020 but is delivered after Assessment in a separate contract (ADR-029).
 
 ## Scope
 
@@ -13,7 +13,8 @@
 
 - New canonical entity **Question**, with stable key, kind (one of the five types), `rightsKey`, editorial edit version, language review, sealed published revisions and live Rights eligibility, following the same rules as Items (ADR-015, ADR-024).
 - Question payload per kind (all text fields Vietnamese unless Japanese is the point):
-  - common: `promptVi`, optional `promptJa`, optional `explanationVi`, optional `itemRefs` (canonical Items the question practises).
+  - common: `promptVi`, optional `promptJa`, `explanationVi` (required, ADR-030), optional `itemRefs` (canonical Items the question practises).
+  - Typed Answer and text Fill in the Blank are authored and answered in kana (ADR-030); `acceptedAnswers` hold kana variants only.
   - `single_choice`: `options[{key, text}]` (2–6), `correctOptionKey`.
   - `matching_pairs`: `pairs[{key, left, right}]` (2–6); the client receives the two sides shuffled separately.
   - `fill_blank`: `textJa` with exactly one `［＿］` slot, `acceptedAnswers[]` (or `options[]` + `correctOptionKey` for a choice-based blank).
@@ -40,7 +41,7 @@ Actor = an authenticated User, or a Guest whose stable Lesson unlock exists (JPN
 | `PUT /api/v1/assessment-attempts/{attemptId}/answers` | `{ "version": n, "answers": { questionId: Answer } }` (partial; merges) | `200 { "version": n+1, "savedAt": instant }` | `409 attempt_version_conflict` with the current `AttemptView` (server wins, ADR-029), `409 attempt_not_in_progress`, `410 attempt_expired`, `400 invalid_answer` |
 | `POST /api/v1/assessment-attempts/{attemptId}/submit` | `{ "version": n }` | `200 AttemptResult`. Repeating the call returns the same result (idempotent). | `409 attempt_version_conflict`, `422 attempt_incomplete` (unanswered questions), `410 attempt_expired` |
 | `POST /api/v1/assessment-attempts/{attemptId}/restart` | `{ "version": n }` | `201 AttemptView` of a new attempt; the old one becomes `abandoned` | `409 attempt_not_in_progress` |
-| `GET /api/v1/lessons/{slug}/assessment/summary` | — | `200 { "hasAssessment": bool, "passed": bool, "best": ResultSummary\|null, "latest": ResultSummary\|null, "inProgressAttemptId": uuid\|null }` | `403 lesson_not_unlocked`, `404 content_not_found` |
+| `GET /api/v1/lessons/{slug}/assessment/summary` | — | `200 { "hasAssessment": bool, "passed": bool, "best": ResultSummary\|null, "latest": ResultSummary\|null, "inProgressAttemptId": uuid\|null }`; a Lesson without Assessment returns `hasAssessment: false` (ADR-030) | `403 lesson_not_unlocked`, `404 content_not_found` (Lesson does not exist) |
 
 **DTOs**
 - `AttemptView = { attemptId, lessonSlug, status: "in_progress", version, startedAt, expiresAt, questions: [PublicQuestion], answers: { questionId: Answer } }`.
@@ -54,7 +55,7 @@ Actor = an authenticated User, or a Guest whose stable Lesson unlock exists (JPN
 - States: `in_progress` → `submitted` | `abandoned` (restart) | `expired` | `stopped` (Rights loss).
 - At most one `in_progress` attempt per actor and Lesson; starting again resumes it.
 - Question selection: `size` questions drawn at random from the bank at start (reuse allowed when the bank is small), random order; exact Question revisions and the selection are stored on the attempt and never change afterwards.
-- **Retention of unfinished attempts: 7 days** after the last saved answer (ADR-029), then `expired`. Guest attempts are also removed with the Guest's data under ADR-018.
+- **Retention of unfinished attempts: 7 days** after the last saved answer (ADR-029), or after `startedAt` when no answer was saved (ADR-030), then `expired`. Guest attempts are also removed with the Guest's data under ADR-018.
 - `version` increases on every accepted save; stale versions are rejected (server wins).
 - Submitted results (latest and best) are kept for the life of the actor's data.
 

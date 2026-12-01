@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { BookOpen, CalendarDays, Flame, TrainFront } from "lucide-react";
+import { CompletedMark } from "../progress/progress-parts";
+import { chapterCount, chapterCountText, type ChapterCount } from "../progress/progress-model";
 import type { GuestQuotaDto } from "@/api/guest";
 import type { PathDto } from "@/api/learning-path";
 import { Skeleton } from "../ui/skeleton";
@@ -25,13 +27,14 @@ function railwayPath(stationCount: number): string {
 
 const stationLabel = (station: Station) => `Chặng ${String(station.number).padStart(2, "0")}`;
 
-function RailwayStation({ station, selected, onSelect }: { station: Station; selected: boolean; onSelect: () => void }) {
+function RailwayStation({ station, selected, onSelect, count }: { station: Station; selected: boolean; onSelect: () => void; count: ChapterCount | null }) {
   return (
     <li className={styles.station}>
-      <button type="button" className={styles.stationButton} onClick={onSelect} aria-pressed={selected} aria-label={`${stationLabel(station)}: ${station.title}`}>
+      <button type="button" className={styles.stationButton} onClick={onSelect} aria-pressed={selected} aria-label={`${stationLabel(station)}: ${station.title}${count ? `. ${chapterCountText(count)}` : ""}`}>
         <span className={styles.stationNode}>{selected ? <TrainFront size={23} strokeWidth={2} aria-hidden="true" /> : <BookOpen size={23} strokeWidth={2} aria-hidden="true" />}</span>
         <span className={styles.stationNumber}>{stationLabel(station)}</span>
         <span className={styles.stationName}>{station.title}</span>
+        {count && <span className={styles.stationProgress} aria-hidden="true">{chapterCountText(count)}</span>}
       </button>
     </li>
   );
@@ -54,10 +57,12 @@ export interface LearningPathJourneyProps {
   /** Polite live-region text (unlocking, quota exceeded, error). */
   statusMessage: string | null;
   onStart: (placementId: string) => void;
+  /** Slugs of completed Lessons from GET /progress; null when progress is absent or failed (nothing is shown, never zeros). */
+  completed?: ReadonlySet<string> | null;
 }
 
 export function LearningPathJourney({
-  path, stations, selectedId, onSelect, access, accessLoading, accessFailed, isUser, quota, pendingId, statusMessage, onStart,
+  path, stations, selectedId, onSelect, access, accessLoading, accessFailed, isUser, quota, pendingId, statusMessage, onStart, completed = null,
 }: LearningPathJourneyProps) {
   const selected = stations.find((station) => station.id === selectedId) ?? stations[0];
   const stageName = selected?.stageTitle ?? path.stages[0]?.title;
@@ -82,7 +87,7 @@ export function LearningPathJourney({
           <div className={styles.railCanvas} style={{ minWidth: `${Math.max(4, stations.length) * 10.5}rem` }}>
             {stations.length ? <>
               <svg className={styles.railLine} viewBox={`0 0 ${stations.length * 100} 96`} preserveAspectRatio="none" aria-hidden="true"><path d={railwayPath(stations.length)} /></svg>
-              <ol className={styles.stations} style={{ gridTemplateColumns: `repeat(${stations.length}, minmax(0, 1fr))` }}>{stations.map((station) => <RailwayStation key={station.id} station={station} selected={selected?.id === station.id} onSelect={() => onSelect(station.id)} />)}</ol>
+              <ol className={styles.stations} style={{ gridTemplateColumns: `repeat(${stations.length}, minmax(0, 1fr))` }}>{stations.map((station) => <RailwayStation key={station.id} station={station} selected={selected?.id === station.id} onSelect={() => onSelect(station.id)} count={completed && station.lessons.length ? chapterCount(station, completed) : null} />)}</ol>
             </> : <p className={styles.noStations}>Chưa có chặng học nào được xuất bản.</p>}
           </div>
         </div>
@@ -111,6 +116,7 @@ export function LearningPathJourney({
                     <span className={styles.lessonIndex} aria-hidden="true">{index + 1}</span>
                     <div className={styles.lessonText}>
                       <h4>{lesson.title}</h4>
+                      {completed?.has(lesson.slug) && <CompletedMark />}
                       {lesson.summary && <p>{lesson.summary}</p>}
                     </div>
                     <div className={styles.lessonAction}>

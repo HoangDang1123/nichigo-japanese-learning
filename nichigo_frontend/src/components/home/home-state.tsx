@@ -1,16 +1,18 @@
 "use client";
 
 import { useAppSelector } from "@/store/hooks";
-import { HomeStudyDesk, type HomeProgress } from "./home-study-desk";
+import { HomeStudyDesk } from "./home-study-desk";
 import { HomeSkeleton } from "./home-skeleton";
-import { isHomeLoading } from "./home-loading";
+import { homeDataEnabled, isHomeLoading, resolveHomeData } from "./home-loading";
+import { useProgressBundle } from "../progress/use-progress";
 
-/** JPN-040/041 will adapt verified learning data here. Auth contains identity only. */
+/** Reads GET /progress and the published path once the auth check resolved; a visitor without any actor simply has no data. */
 export function HomeState() {
   const { status, user } = useAppSelector((state) => state.auth);
-  const progress: HomeProgress | null = null;
+  const { state, retry } = useProgressBundle(homeDataEnabled(status), `${status}|${user?.id ?? ""}`);
 
   if (isHomeLoading(status)) return <HomeSkeleton />;
-
-  return <HomeStudyDesk status={status} authenticated={status === "authenticated" && Boolean(user)} progress={progress} />;
+  const { dataStatus, progress } = resolveHomeData(state);
+  return <HomeStudyDesk status={status} authenticated={status === "authenticated" && Boolean(user)} progress={progress}
+    dataStatus={dataStatus} onRetry={retry} />;
 }

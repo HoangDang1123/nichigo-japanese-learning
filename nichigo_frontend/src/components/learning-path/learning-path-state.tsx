@@ -11,6 +11,8 @@ import { LearningPathJourney } from "./learning-path-journey";
 import { LearningPathSkeleton } from "./learning-path-skeleton";
 import { PATH_LOADING, loadAccess, loadPath, type AccessMap, type PathLoadState } from "./learning-path-data";
 import { useStartLesson } from "./use-start-lesson";
+import { completedSlugs } from "../progress/progress-model";
+import { useProgress } from "../progress/use-progress";
 
 interface AccessResult { key: string; access: AccessMap; failed: boolean }
 const NO_ACCESS: AccessMap = {};
@@ -66,6 +68,9 @@ export function LearningPathState({ initialChapterId }: { initialChapterId?: str
   }, [accessKey, actor, actorKnown]);
 
   const start = useStartLesson(pathSlug, setQuota);
+  // Progress is read only once an actor exists (viewing never creates a Guest). A failed or absent read shows nothing, never zeros.
+  const progress = useProgress(actorKnown && actor !== "none", actor);
+  const completed = React.useMemo(() => (progress.status === "ready" ? completedSlugs(progress.progress) : null), [progress]);
 
   if (state.status === "loading") return <LearningPathSkeleton />;
   if (state.status === "error") return <ErrorState title="Không thể tải lộ trình học" description={state.message} onRetry={() => setAttempt((n) => n + 1)} />;
@@ -78,7 +83,7 @@ export function LearningPathState({ initialChapterId }: { initialChapterId?: str
       path={state.path} stations={state.stations} selectedId={selected?.id ?? null} onSelect={setSelectedId}
       access={current?.access ?? NO_ACCESS} accessLoading={accessLoading} accessFailed={current?.failed ?? false}
       isUser={guest.isUser} quota={guest.isUser ? null : quota} pendingId={start.pendingId} statusMessage={start.message}
-      onStart={(placementId) => start.start(placementId)}
+      onStart={(placementId) => start.start(placementId)} completed={completed}
     />
   );
 }

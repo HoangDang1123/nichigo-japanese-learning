@@ -53,7 +53,11 @@ public class SecurityConfig {
                                 "/api/v1/skills/flashcards", "/api/v1/skills/*/items",
                                 "/api/v1/skills/kanji/*", "/api/v1/skills/kanji/*/stroke-asset").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/lessons/*/unlock",
-                                "/api/v1/learning-paths/*/placements/*/lesson/unlock").permitAll()
+                                "/api/v1/learning-paths/*/placements/*/lesson/unlock",
+                                "/api/v1/lessons/*/assessment/attempts").permitAll()
+                        // Assessment attempts: the controller resolves a User or a Guest and rejects anyone else
+                        // with 401; state-changing calls still require the CSRF token.
+                        .requestMatchers("/api/v1/assessment-attempts/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, exception) -> writeError(

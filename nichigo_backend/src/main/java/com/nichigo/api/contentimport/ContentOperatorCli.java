@@ -74,7 +74,7 @@ public final class ContentOperatorCli {
                         emit(rows);return 0;
                     }
                     if(args.length==4 && args[1].equals("publication")) {
-                        String table=switch(args[2]){case "media"->"media_assets";case "item"->"content_items";case "lesson"->"lessons";case "path"->"learning_paths";default->throw new IllegalArgumentException("Unknown content kind.");};
+                        String table=switch(args[2]){case "media"->"media_assets";case "item"->"content_items";case "question"->"questions";case "lesson"->"lessons";case "path"->"learning_paths";default->throw new IllegalArgumentException("Unknown content kind.");};
                         String keyColumn=args[2].equals("path")?"slug":"stable_key";
                         var rows=db.queryForList("SELECT a.entity_kind,a.revision,a.edit_version,a.operator_id,a.selected_pins,a.published_at FROM content_publication_audit a JOIN "+table+" e ON e.id=a.entity_id WHERE a.entity_kind=? AND e."+keyColumn+"=? ORDER BY a.published_at",args[2],args[3]);
                         for(var row:rows)row.put("selected_pins",JSON.readTree(row.get("selected_pins").toString()));

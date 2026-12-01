@@ -1,6 +1,6 @@
 # JPN-032 — Lesson Assessment contract (MVP)
 
-**Status: APPROVED CONTRACT (Product Owner, 2026-11-29). NOT IMPLEMENTED.** This is the single home for the Assessment API, content and lifecycle contract. Product rules come from [ADR-016, ADR-020, ADR-021, ADR-025, ADR-029 and ADR-030](../02-DECISIONS.md); this note does not change them. Practice (immediate-feedback exercises without a score) is approved by ADR-020 but is delivered after Assessment in a separate contract (ADR-029).
+**Status: APPROVED CONTRACT (Product Owner, 2026-11-29). Content model (BE-1) implemented on a feature branch, see [JPN-032-assessment-backend.md](JPN-032-assessment-backend.md); attempts, grading and the endpoints below are NOT implemented.** This is the single home for the Assessment API, content and lifecycle contract. Product rules come from [ADR-016, ADR-020, ADR-021, ADR-025, ADR-029 and ADR-030](../02-DECISIONS.md); this note does not change them. Practice (immediate-feedback exercises without a score) is approved by ADR-020 but is delivered after Assessment in a separate contract (ADR-029).
 
 ## Scope
 

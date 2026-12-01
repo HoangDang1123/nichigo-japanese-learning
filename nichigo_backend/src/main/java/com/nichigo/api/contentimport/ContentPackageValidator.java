@@ -60,7 +60,7 @@ public final class ContentPackageValidator {
             context.error("PACKAGE_MANIFEST_REQUIRED", "manifest.json", null, null, null, "", null);
             return invalid(context);
         }
-        if (files.size() > 6) {
+        if (files.size() > 7) {
             context.error("PACKAGE_FILE_COUNT", "manifest.json", null, null, "files", "/files", null);
             return invalid(context);
         }
@@ -82,7 +82,7 @@ public final class ContentPackageValidator {
         JsonNode manifest = parseJson(files.get("manifest.json"), "manifest.json", context);
         if (manifest == null) return invalid(context);
         String version = text(manifest, "schemaVersion");
-        if (!List.of("1.0", "1.1").contains(version))
+        if (!List.of("1.0", "1.1", "1.2").contains(version))
             context.error("PACKAGE_VERSION_UNSUPPORTED", "manifest.json", null, null, "schemaVersion", "/schemaVersion", null);
         if (!context.errors.isEmpty()) return invalid(context);
         new ContentSchemaValidator(mapper, version).validate("manifest", manifest, "", issue(context, "manifest.json", null, null, null));
@@ -108,7 +108,7 @@ public final class ContentPackageValidator {
         if (!context.errors.isEmpty()) return invalid(context);
 
         Map<String, List<CanonicalRecord>> entries = new HashMap<>();
-        for (String type : List.of("rights", "media", "items", "lessons", "paths")) {
+        for (String type : List.of("rights", "media", "items", "questions", "lessons", "paths")) {
             String path = declared.entrySet().stream().filter(e -> e.getValue().equals(type))
                     .map(Map.Entry::getKey).findFirst().orElse(null);
             if (path == null) continue;

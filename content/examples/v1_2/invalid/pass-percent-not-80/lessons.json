@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.2",
+  "lessons": [{
+    "key": "intro-kana-a",
+    "slug": "intro-kana-a",
+    "titleVi": "Nhận biết chữ あ và い",
+    "rightsKey": "original-sample",
+    "objectives": [{"position": 1, "kind": "knowledge", "textVi": "Nhận ra chữ あ và い."}],
+    "sections": [{"key": "recognition", "position": 1,
+      "items": [{"position": 1, "itemKey": "kana-a"}, {"position": 2, "itemKey": "kana-i"}]}],
+    "assessment": {
+      "questionKeys": ["q-choice-a", "q-match-kana", "q-fill-text", "q-fill-choice", "q-order-kana", "q-typed-ai"],
+      "size": 5,
+      "passPercent": 70
+    }
+  }]
+}

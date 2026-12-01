@@ -1,4 +1,4 @@
-# JPN-032 BE-1 and BE-2 — Assessment backend
+# JPN-032 BE-1 to BE-3 — Assessment backend
 
 **Status: IMPLEMENTED and LOCALLY VERIFIED for BE-1 only** (branch `jpn-032/features/backend-assessment-content`; not pushed, no PR, no CI evidence, not merged, not released). Product rules are in the approved [Assessment contract](JPN-032-assessment-contract.md) and ADR-015, 020, 024, 029, 030, 031; this note records only what BE-1 built. Attempts, grading, public Assessment endpoints, Practice and learner progress (BE-2/BE-3, JPN-040) are **not implemented**.
 
@@ -55,7 +55,7 @@ Environment: Java 25 (`JAVA_HOME` repointed because the configured JDK 20 path n
 
 # BE-2 — Assessment attempts
 
-**Status: IMPLEMENTED and LOCALLY VERIFIED for BE-2** (branch `jpn-032/features/backend-assessment-attempts`, uncommitted when written; no PR, no CI evidence, not merged, not released). Contract: [JPN-032 Assessment contract](JPN-032-assessment-contract.md). Grading, `POST .../submit`, `AttemptResult`, Practice and learner progress (BE-3, JPN-040) are **not implemented**.
+**Status: IMPLEMENTED and LOCALLY VERIFIED for BE-2** (branch `jpn-032/features/backend-assessment-attempts`, uncommitted when written; no PR, no CI evidence, not merged, not released). Contract: [JPN-032 Assessment contract](JPN-032-assessment-contract.md). Grading, `submit` and `AttemptResult` are BE-3 (below); Practice and learner progress (JPN-040) are **not implemented**.
 
 ## Scope delivered
 
@@ -94,6 +94,46 @@ Contract clarifications a to g are listed in the [contract note](JPN-032-assessm
 5. Expired, abandoned and stopped attempts are kept (only Guest/User removal deletes them). A retention period for them is a privacy/data-lifecycle decision for the Product Owner.
 6. `summary` returns `hasAssessment: false` when the assessment is currently unavailable, even though the Lesson has one configured.
 
-## Handover to BE-3
+## Handover to BE-3 (done in BE-3, kept for history)
 
 Submit needs: `assessment_attempts` score columns and `status='submitted'` (CHECKed together with `submitted_at`), `assessment_attempt_answers.correct`, `layout.source` mapping and the sealed Question payload (`question_revisions`). `GET` of a submitted attempt currently falls into the `attempt_not_in_progress` branch of `AssessmentAttemptService.requireInProgress` and carries a TODO; `summary` carries a TODO for `passed`/`best`/`latest`.
+
+# BE-3 — Grading, submission and results
+
+**Status: IMPLEMENTED and LOCALLY VERIFIED for BE-3** (branch `jpn-032/features/backend-assessment-grading`, created from BE-2 and uncommitted when written; no PR, no CI evidence, not merged, not released). No migration was needed: V12 already held the score columns and `assessment_attempt_answers.correct`. Practice and learner progress (JPN-040) remain **not implemented**; the frontend is not integrated.
+
+## Scope delivered
+
+| Area | What exists |
+| --- | --- |
+| Grader | `AssessmentGrader` (public, pure, no database): `isCorrect(kind, payload, layout, answer)`, `correctAnswer(...)` and static `normalize(text)`. Works on the attempt's opaque keys through `layout.source`, so Practice can reuse it. Registered as a bean in `AssessmentConfig` |
+| Submit | `POST /api/v1/assessment-attempts/{id}/submit` with `{ "version": n }` in `AssessmentAttemptService.submit`: one transaction under the attempt row lock; writes `correct` per answer, `status='submitted'`, `submitted_at`, `ended_at`, `score_percent`, `correct_count`, `total_count`, `passed` |
+| Result | `AttemptResult` with every PublicQuestion field plus `correct`, `yourAnswer`, `correctAnswer`, `explanationVi`; returned by submit and by `GET` of a submitted attempt |
+| Summary | `passed`, `best`, `latest` from submitted attempts of the actor and Lesson |
+| Hook | `AssessmentPassListener.onPassed(PassedAssessment(actor, lessonId, attemptId, submittedAt))`, called inside the submit transaction once per passing attempt; any listener exception rolls the submission back. No bean implements it yet (JPN-040 will) |
+
+Errors: `409 attempt_version_conflict` (with `attempt`), `422 attempt_incomplete`, `410 attempt_expired`, `409 assessment_unavailable` (Rights or publication loss, status written as `stopped`, no score), `409 attempt_not_in_progress` for restart and save on a submitted attempt. A new `POST .../attempts` after submission creates a new attempt (`201`).
+
+## Behaviour notes
+
+- Concurrent submits serialize on the attempt row lock; the later ones read the stored result, so exactly one result and one listener call exist.
+- Equal weight, full-or-zero per question; `scorePercent = floor(correct*100/total)`, pass when it is at least the pinned `pass_percent` (80).
+- Authored keys, `correctOptionKey` and `acceptedAnswers` never appear in any response; the only authored text returned is `explanationVi` and, for text questions, the first accepted answer (inside `correctAnswer`), both only after submission.
+
+## Verification (local, 2026-12-02)
+
+Environment: Java 25, PostgreSQL 17.4 on localhost, isolated schemas `jpn021_be3_run1` and `jpn021_be3_full1` created and dropped by this task. No production or user data.
+
+- Full suite `./mvnw test` on a fresh schema: **153 tests, 0 failures, 1 error, 1 skipped**. The error is the pre-existing Windows CRLF failure in `KanjiContentPilotIntegrationTest` ("Invalid stroke asset"), unchanged; the skip is the pre-existing Linux-only symlink assertion.
+- New or extended: `AssessmentGraderTest` (5, no database: normalization, NFKC half-width kana, kana versus Kanji, katakana versus hiragana, romaji, every kind right and wrong, authored keys never match) and 10 new tests in `AssessmentAttemptsIntegrationTest` (now 34): pass, fail, 80 percent boundary, 422, 409 stale with `attempt`, 410, other actor 404, CSRF, idempotent repeat with an old version, writes and restart after submission, new attempt after submission, 5 concurrent submits, Rights loss before submit, result withheld after Rights loss with the score kept, summary over four attempts (fail, pass, pass again, fail: `passed` stays true, `best` is the earliest top score, `latest` the last), listener called exactly once on a pass and never on a failure, and a failing listener rolling the submission back.
+- Not verified: CI, Linux, load, real content, Practice (not built).
+
+## Decisions delegated to the implementer — PENDING PO REVIEW
+
+Contract clarifications h to k are in the [contract note](JPN-032-assessment-contract.md#clarifications-delegated-under-adr-031-be-3--delegated-pending-po-review). Also: an attempt must have an answer for every drawn question to be submitted (no partial credit, no skipped questions); listener failures abort the submission (so JPN-040 completion cannot silently diverge from a recorded pass).
+
+## Open items
+
+- Retention of old submitted and non-submitted attempts is undecided (privacy/data lifecycle, PO).
+- JPN-040 must register an `AssessmentPassListener` and backfill earlier passes (ADR-030); Lessons without an assessment need the explicit completion action.
+- Frontend integration of all Assessment routes.

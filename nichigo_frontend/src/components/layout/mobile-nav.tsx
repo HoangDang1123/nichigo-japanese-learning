@@ -58,7 +58,10 @@ export function MobileNav({ pathname }: { pathname: string }) {
               );
             })}
           </nav>
-          <p className={styles.mobileNote}><span lang="ja">一歩ずつ</span> · Từng bước một</p>
+          <div className={styles.mobileNote}>
+            <p className={styles.footerTagline}><span lang="ja">一歩ずつ</span> · Từng bước một</p>
+            <Link href="/licenses" onClick={closeMenu} className={styles.licenseLink}>Giấy phép và ghi công</Link>
+          </div>
         </div>
       </dialog>
     </div>

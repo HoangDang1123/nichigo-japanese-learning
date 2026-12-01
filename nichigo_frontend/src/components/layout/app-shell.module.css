@@ -105,6 +105,10 @@
 .sidebarCollapsed .navItem { box-sizing: border-box; align-self: center; width: 2.75rem; min-width: 2.75rem; height: 2.75rem; justify-content: center; gap: 0; padding: 0; }
 .sidebarFooter { width: 100%; padding: var(--space-4) var(--space-2) 0; border-top: var(--border-width) solid var(--color-border); letter-spacing: 0.04em; }
 .sidebarFooter span[lang="ja"], .mobileNote span[lang="ja"] { font-family: var(--font-japanese); }
+.footerTagline { margin: 0; }
+.licenseLink { display: inline-block; margin-top: var(--space-2); color: var(--color-text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.licenseLink:hover { color: var(--color-primary); }
+.licenseLink:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 
 .workspace { display: flex; min-width: 0; min-height: calc(100vh - var(--space-8)); flex-direction: column; gap: var(--space-4); }
 .header { display: flex; min-height: 4.25rem; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-5); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); }

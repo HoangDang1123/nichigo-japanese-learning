@@ -77,7 +77,10 @@ export function DesktopSidebar({ collapsed, onToggle, pathname }: { collapsed: b
           })}
         </nav>
       </div>
-      <p className={styles.sidebarFooter}><span lang="ja">一歩ずつ</span> · Từng bước một</p>
+      <div className={styles.sidebarFooter}>
+        <p className={styles.footerTagline}><span lang="ja">一歩ずつ</span> · Từng bước một</p>
+        <Link href="/licenses" className={styles.licenseLink}>Giấy phép và ghi công</Link>
+      </div>
     </aside>
   );
 }

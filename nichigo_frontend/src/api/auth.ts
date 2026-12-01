@@ -1,7 +1,8 @@
 import { AxiosHeaders } from "axios";
 import { apiRequest, ApiError } from "./index";
 
-export interface AuthUser { id: string; email: string; createdAt: string; updatedAt: string }
+/** `emailVerified` is optional: an older backend omits it, which the UI treats as unknown (ADR-028). */
+export interface AuthUser { id: string; email: string; createdAt: string; updatedAt: string; emailVerified?: boolean }
 interface CsrfResponse { headerName: string; token: string }
 let csrf: CsrfResponse | null = null;
 let csrfRequest: Promise<CsrfResponse> | null = null;
@@ -84,6 +85,23 @@ export const authApi = {
     try { await mutate<void>("/api/v1/auth/logout", undefined, signal); }
     catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
     finally { clearCsrfCache(); }
+  },
+  /** ADR-028: always 202 whether or not the account exists. */
+  async requestPasswordReset(email: string, signal?: AbortSignal) {
+    await mutate<void>("/api/v1/auth/password-reset/request", { email }, signal);
+  },
+  /** ADR-028: 204; 400 `invalid_or_expired_token` or validation. The token is sent only here. */
+  async confirmPasswordReset(token: string, newPassword: string, signal?: AbortSignal) {
+    await mutate<void>("/api/v1/auth/password-reset/confirm", { token, newPassword }, signal);
+    clearCsrfCache(); // the backend invalidates sessions; never reuse a token bound to an old one
+  },
+  /** ADR-028: 200 `{ emailVerified: true }`; 400 `invalid_or_expired_token`. */
+  async confirmEmailVerification(token: string, signal?: AbortSignal) {
+    return mutate<{ emailVerified: boolean }>("/api/v1/auth/email-verification/confirm", { token }, signal);
+  },
+  /** ADR-028: authenticated; 202/204; 429 when rate limited. */
+  async resendEmailVerification(signal?: AbortSignal) {
+    await mutate<void>("/api/v1/auth/email-verification/resend", undefined, signal);
   },
 };
 

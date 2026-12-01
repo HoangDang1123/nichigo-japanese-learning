@@ -13,6 +13,7 @@ import { BrandLogo } from "@/components/branding/brand-logo";
 import { Input } from "@/components/ui/input";
 import { LoadingState } from "@/components/states/loading-state";
 import styles from "./auth-form.module.css";
+import accountStyles from "./account-email.module.css";
 
 type Mode = "login" | "register";
 
@@ -148,6 +149,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           </div>
         )}
 
+        {mode === "login" && <Link href="/forgot-password" className={accountStyles.forgot}>Quên mật khẩu?</Link>}
         {mode === "register" && <p className={styles.helper}>Mật khẩu cần từ 8 đến 72 byte.</p>}
         <Button type="submit" className={styles.submit} isLoading={submitting}>
           {mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}

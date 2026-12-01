@@ -7,6 +7,7 @@ import com.nichigo.api.content.PublicContentRepository;
 import com.nichigo.api.guest.GuestService;
 import com.nichigo.api.guest.LessonAccessService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -49,10 +50,13 @@ public class AssessmentAttemptService {
     private final Clock clock;
     private final RandomGenerator random;
     private final ObjectMapper json;
+    private final AssessmentGrader grader;
+    private final ObjectProvider<AssessmentPassListener> passListeners;
 
     public AssessmentAttemptService(JdbcTemplate jdbc, GuestService guest, LessonAccessService access,
                                     PublicContentRepository content, Clock clock, RandomGenerator random,
-                                    ObjectMapper json) {
+                                    ObjectMapper json, AssessmentGrader grader,
+                                    ObjectProvider<AssessmentPassListener> passListeners) {
         this.jdbc = jdbc;
         this.guest = guest;
         this.access = access;
@@ -60,6 +64,8 @@ public class AssessmentAttemptService {
         this.clock = clock;
         this.random = random;
         this.json = json;
+        this.grader = grader;
+        this.passListeners = passListeners;
     }
 
     public record AttemptView(UUID attemptId, String lessonSlug, String status, int version, Instant startedAt,
@@ -67,7 +73,19 @@ public class AssessmentAttemptService {
     public record Started(AttemptView attempt, boolean created) {}
     public record SaveResult(int version, Instant savedAt) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
-    public record Summary(boolean hasAssessment, boolean passed, Object best, Object latest, UUID inProgressAttemptId) {}
+    public record Summary(boolean hasAssessment, boolean passed, ResultSummary best, ResultSummary latest,
+                          UUID inProgressAttemptId) {}
+    public record ResultSummary(UUID attemptId, int scorePercent, boolean passed, Instant submittedAt) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ResultQuestion(UUID questionId, int revision, String kind, int position, String promptVi,
+                                 String promptJa, List<AttemptQuestions.Choice> options,
+                                 List<AttemptQuestions.Choice> pairsLeft, List<AttemptQuestions.Choice> pairsRight,
+                                 List<AttemptQuestions.Choice> segments, String textJa, boolean correct,
+                                 JsonNode yourAnswer, JsonNode correctAnswer, String explanationVi) {}
+    public record AttemptResult(UUID attemptId, String lessonSlug, String status, Instant submittedAt,
+                                int scorePercent, int correctCount, int total, boolean passed,
+                                List<ResultQuestion> questions) {}
+    private record StoredAnswer(JsonNode answer, Boolean correct) {}
     public record VersionConflict(String code, String message, AttemptView attempt) {}
 
     private record Attempt(UUID id, UUID lessonId, String slug, int lessonRevision, String status, int version,
@@ -104,8 +122,9 @@ public class AssessmentAttemptService {
     // ------------------------------------------------------------------ read
 
     @Transactional(noRollbackFor = AssessmentException.class)
-    public AttemptView get(String rawId, HttpServletRequest request) {
+    public Object get(String rawId, HttpServletRequest request) {
         Attempt attempt = lockOwned(rawId, guest.actor(request));
+        if ("submitted".equals(attempt.status())) return result(attempt);
         requireInProgress(attempt);
         return view(attempt);
     }
@@ -156,6 +175,49 @@ public class AssessmentAttemptService {
         return new SaveResult(attempt.version() + 1, now);
     }
 
+    // ------------------------------------------------------------------ submit
+
+    /** Grades an in-progress attempt once; repeating the call returns the stored result. */
+    @Transactional(noRollbackFor = AssessmentException.class)
+    public AttemptResult submit(String rawId, JsonNode body, HttpServletRequest request) {
+        GuestService.Actor actor = guest.actor(request);
+        Attempt attempt = lockOwned(rawId, actor);
+        if ("submitted".equals(attempt.status())) return result(attempt);
+        requireInProgress(attempt);
+        if (requestVersion(body) != attempt.version()) throw conflict(attempt);
+
+        Map<UUID, QuestionRow> questions = questions(attempt.id());
+        Map<UUID, StoredAnswer> answers = storedAnswers(attempt.id());
+        if (!answers.keySet().containsAll(questions.keySet()))
+            throw new AssessmentException(HttpStatus.valueOf(422), "attempt_incomplete",
+                    "Every question must be answered before submitting.");
+
+        int correctCount = 0;
+        for (QuestionRow q : questions.values()) {
+            boolean ok = grader.isCorrect(q.kind(), q.payload(), q.layout(), answers.get(q.id()).answer());
+            if (ok) correctCount++;
+            jdbc.update("UPDATE assessment_attempt_answers SET correct = ? WHERE attempt_question_id = ?", ok, q.id());
+        }
+        int total = questions.size();
+        int passPercent = jdbc.queryForObject("SELECT pass_percent FROM lesson_revision_assessments WHERE lesson_id = ? AND lesson_revision = ?",
+                Integer.class, attempt.lessonId(), attempt.lessonRevision());
+        int score = correctCount * 100 / total; // floor, so "score >= pass" and "correct*100 >= pass*total" agree
+        boolean passed = score >= passPercent;
+        Instant now = now();
+        int updated = jdbc.update("""
+                UPDATE assessment_attempts SET status = 'submitted', submitted_at = ?, ended_at = ?,
+                    score_percent = ?, correct_count = ?, total_count = ?, passed = ?
+                WHERE id = ? AND status = 'in_progress' AND version = ?
+                """, Timestamp.from(now), Timestamp.from(now), score, correctCount, total, passed,
+                attempt.id(), attempt.version());
+        if (updated != 1) throw new IllegalStateException("Attempt changed while locked.");
+        if (passed) {
+            var event = new AssessmentPassListener.PassedAssessment(actor, attempt.lessonId(), attempt.id(), now);
+            passListeners.orderedStream().forEach(l -> l.onPassed(event));
+        }
+        return result(attempt);
+    }
+
     // ------------------------------------------------------------------ restart
 
     @Transactional(noRollbackFor = AssessmentException.class)
@@ -178,7 +240,12 @@ public class AssessmentAttemptService {
         GuestService.Actor actor = guest.actor(request);
         PublicContentRepository.LessonHead lesson = content.publishedLesson(slug).orElseThrow(AssessmentAttemptService::notFound);
         access.requireFullLesson(lesson, request);
-        if (!assessmentAvailable(lesson)) return new Summary(false, false, null, null, null);
+        // Submitted results are history: they stay visible even when the assessment is currently unavailable.
+        ResultSummary best = firstResult(actor, lesson.id(), "score_percent DESC, submitted_at ASC, id ASC");
+        ResultSummary latest = firstResult(actor, lesson.id(), "submitted_at DESC, id DESC");
+        boolean passed = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM assessment_attempts WHERE "
+                + column(actor) + " = ? AND lesson_id = ? AND status = 'submitted' AND passed)", Boolean.class, actor.id(), lesson.id()));
+        if (!assessmentAvailable(lesson)) return new Summary(false, passed, best, latest, null);
         UUID inProgress = null;
         Optional<Attempt> open = findOpen(actor, lesson.id());
         if (open.isPresent()) {
@@ -186,8 +253,14 @@ public class AssessmentAttemptService {
             if (end == null) inProgress = open.get().id();
             else finish(open.get(), end);
         }
-        // TODO(BE-3): passed, best and latest come from submitted attempts; none can exist before BE-3.
-        return new Summary(true, false, null, null, inProgress);
+        return new Summary(true, passed, best, latest, inProgress);
+    }
+
+    private ResultSummary firstResult(GuestService.Actor actor, UUID lessonId, String order) {
+        return jdbc.query("SELECT id, score_percent, passed, submitted_at FROM assessment_attempts WHERE " + column(actor)
+                + " = ? AND lesson_id = ? AND status = 'submitted' ORDER BY " + order + " LIMIT 1",
+                (rs, n) -> new ResultSummary(rs.getObject(1, UUID.class), rs.getInt(2), rs.getBoolean(3),
+                        rs.getTimestamp(4).toInstant()), actor.id(), lessonId).stream().findFirst().orElse(null);
     }
 
     // ------------------------------------------------------------------ expiry sweep
@@ -265,12 +338,15 @@ public class AssessmentAttemptService {
     /** Null when the in-progress attempt is still valid, otherwise the terminal status it must move to. */
     private String endReason(Attempt attempt) {
         if (!now().isBefore(attempt.expiresAt())) return "expired";
-        boolean eligible = Boolean.TRUE.equals(jdbc.queryForObject("""
+        return eligible(attempt) ? null : "stopped";
+    }
+
+    private boolean eligible(Attempt attempt) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT lesson_revision_public(?, ?) AND NOT EXISTS (
                     SELECT 1 FROM assessment_attempt_questions q
                     WHERE q.attempt_id = ? AND NOT question_revision_public(q.question_id, q.question_revision))
                 """, Boolean.class, attempt.lessonId(), attempt.lessonRevision(), attempt.id()));
-        return eligible ? null : "stopped";
     }
 
     private void finish(Attempt attempt, String status) {
@@ -364,14 +440,41 @@ public class AssessmentAttemptService {
             questions.add(AttemptQuestions.publicView(row.id(), row.revision(), row.kind(), row.position(),
                     row.payload(), row.layout()));
         Map<String, JsonNode> answers = new LinkedHashMap<>();
+        storedAnswers(attempt.id()).forEach((id, stored) -> answers.put(id.toString(), stored.answer()));
+        return new AttemptView(attempt.id(), attempt.slug(), "in_progress", attempt.version(), attempt.startedAt(),
+                attempt.expiresAt(), questions, answers);
+    }
+
+    private Map<UUID, StoredAnswer> storedAnswers(UUID attemptId) {
+        Map<UUID, StoredAnswer> answers = new LinkedHashMap<>();
         jdbc.query("""
-                SELECT a.attempt_question_id, a.answer::text FROM assessment_attempt_answers a
+                SELECT a.attempt_question_id, a.answer::text, a.correct FROM assessment_attempt_answers a
                 JOIN assessment_attempt_questions q ON q.id = a.attempt_question_id
                 WHERE a.attempt_id = ? ORDER BY q.position
                 """, rs -> {
-            answers.put(rs.getObject(1, UUID.class).toString(), json.readTree(rs.getString(2)));
-        }, attempt.id());
-        return new AttemptView(attempt.id(), attempt.slug(), "in_progress", attempt.version(), attempt.startedAt(),
-                attempt.expiresAt(), questions, answers);
+            answers.put(rs.getObject(1, UUID.class), new StoredAnswer(json.readTree(rs.getString(2)),
+                    (Boolean) rs.getObject(3)));
+        }, attemptId);
+        return answers;
+    }
+
+    /** The stored result of a submitted attempt. Content is withheld if it is no longer eligible (Rights loss). */
+    private AttemptResult result(Attempt attempt) {
+        if (!eligible(attempt)) throw unavailable();
+        var row = jdbc.query("SELECT submitted_at, score_percent, correct_count, total_count, passed FROM assessment_attempts WHERE id = ?",
+                (rs, n) -> new Object[]{rs.getTimestamp(1).toInstant(), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getBoolean(5)},
+                attempt.id()).getFirst();
+        Map<UUID, StoredAnswer> answers = storedAnswers(attempt.id());
+        List<ResultQuestion> questions = new ArrayList<>();
+        for (QuestionRow q : questions(attempt.id()).values()) {
+            PublicQuestion p = AttemptQuestions.publicView(q.id(), q.revision(), q.kind(), q.position(), q.payload(), q.layout());
+            StoredAnswer stored = answers.get(q.id());
+            questions.add(new ResultQuestion(p.questionId(), p.revision(), p.kind(), p.position(), p.promptVi(), p.promptJa(),
+                    p.options(), p.pairsLeft(), p.pairsRight(), p.segments(), p.textJa(), Boolean.TRUE.equals(stored.correct()),
+                    stored.answer(), grader.correctAnswer(q.kind(), q.payload(), q.layout()),
+                    q.payload().path("explanationVi").asText()));
+        }
+        return new AttemptResult(attempt.id(), attempt.slug(), "submitted", (Instant) row[0], (Integer) row[1],
+                (Integer) row[2], (Integer) row[3], (Boolean) row[4], questions);
     }
 }

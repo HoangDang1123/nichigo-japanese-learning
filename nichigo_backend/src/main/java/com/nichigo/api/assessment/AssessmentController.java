@@ -28,7 +28,7 @@ public class AssessmentController {
     }
 
     @GetMapping("/assessment-attempts/{attemptId}")
-    public ResponseEntity<AssessmentAttemptService.AttemptView> get(@PathVariable String attemptId,
+    public ResponseEntity<Object> get(@PathVariable String attemptId,
             HttpServletRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(attempts.get(attemptId, request));
     }
@@ -37,6 +37,12 @@ public class AssessmentController {
     public ResponseEntity<AssessmentAttemptService.SaveResult> save(@PathVariable String attemptId,
             @RequestBody JsonNode body, HttpServletRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(attempts.save(attemptId, body, request));
+    }
+
+    @PostMapping("/assessment-attempts/{attemptId}/submit")
+    public ResponseEntity<AssessmentAttemptService.AttemptResult> submit(@PathVariable String attemptId,
+            @RequestBody JsonNode body, HttpServletRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(attempts.submit(attemptId, body, request));
     }
 
     @PostMapping("/assessment-attempts/{attemptId}/restart")

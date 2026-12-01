@@ -37,6 +37,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.random.RandomGenerator;
 
@@ -55,11 +57,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(AssessmentAttemptsIntegrationTest.TestBeans.class)
 class AssessmentAttemptsIntegrationTest {
     static final Instant T0 = Instant.parse("2026-12-01T03:00:00Z");
+    static final List<AssessmentPassListener.PassedAssessment> PASSES = new CopyOnWriteArrayList<>();
+    static final AtomicBoolean FAIL = new AtomicBoolean();
+    final List<AssessmentPassListener.PassedAssessment> passes = PASSES;
+    final AtomicBoolean failListener = FAIL;
 
     @TestConfiguration
     static class TestBeans {
         @Bean @Primary AdjustableClock adjustableClock() { return new AdjustableClock(); }
         @Bean @Primary RandomGenerator seededRandom() { return new Random(20261202L); }
+        @Bean AssessmentPassListener recordingListener() {
+            return event -> {
+                if (FAIL.get()) throw new IllegalStateException("listener failure");
+                PASSES.add(event);
+            };
+        }
     }
 
     static class AdjustableClock extends Clock {
@@ -816,5 +828,321 @@ class AssessmentAttemptsIntegrationTest {
         db.update("DELETE FROM users WHERE lower(email)=lower(?)", user.email());
         assertEquals(0, count("SELECT count(*) FROM assessment_attempts WHERE id=?", id));
         assertEquals(0, count("SELECT count(*) FROM assessment_attempt_questions WHERE attempt_id=?", id));
+    }
+
+    // ================================================================== BE-3: grading, submission, results
+
+    private static final List<String> TEXTS_ORDER = List.of("あ", "い", "う");
+
+    private static String textOf(JsonNode choices, String key) {
+        for (JsonNode c : choices) if (c.path("key").asText().equals(key)) return c.path("text").asText();
+        throw new AssertionError("no choice " + key);
+    }
+
+    private static String keyOfText(JsonNode choices, String text) {
+        for (JsonNode c : choices) if (c.path("text").asText().equals(text)) return c.path("key").asText();
+        throw new AssertionError("no choice with text " + text);
+    }
+
+    /** An answer built only from what the client sees plus the fixture's authored facts. */
+    private ObjectNode answerFor(JsonNode q, boolean correct) {
+        ObjectNode a = json.createObjectNode();
+        switch (q.path("kind").asText()) {
+            case "single_choice" -> a.put("optionKey", keyOfText(q.path("options"), correct ? "あ" : "い"));
+            case "fill_blank" -> {
+                if (q.has("options")) a.put("optionKey", keyOfText(q.path("options"), correct ? "い" : "う"));
+                else a.put("text", correct ? "ゆう" : "いう");
+            }
+            case "typed_answer" -> a.put("text", correct ? "ひみつ" : "ヒミツ");
+            case "ordering" -> {
+                var order = a.putArray("order");
+                var texts = new ArrayList<>(TEXTS_ORDER);
+                if (!correct) java.util.Collections.reverse(texts);
+                for (String t : texts) order.add(keyOfText(q.path("segments"), t));
+            }
+            case "matching_pairs" -> {
+                var pairs = a.putArray("pairs");
+                String[] lefts = {"あ", "い", "う"}, rights = {"a", "i", "u"};
+                for (int i = 0; i < 3; i++)
+                    pairs.addObject().put("leftKey", keyOfText(q.path("pairsLeft"), lefts[i]))
+                            .put("rightKey", keyOfText(q.path("pairsRight"), rights[correct ? i : (i + 1) % 3]));
+            }
+            default -> fail();
+        }
+        return a;
+    }
+
+    /** Saves an answer for every question; kinds listed in {@code wrong} get a wrong answer. Returns the version. */
+    private int answerAll(String id, Who who, JsonNode view, Set<String> wrong) throws Exception {
+        int version = view.path("version").asInt();
+        for (JsonNode q : view.path("questions")) {
+            String variant = q.path("kind").asText().equals("fill_blank") ? (q.has("options") ? "fill_choice" : "fill_text") : q.path("kind").asText();
+            putAnswers(id, who, save(version, q.path("questionId").asText(), answerFor(q, !wrong.contains(variant))), 200);
+            version++;
+        }
+        return version;
+    }
+
+    private MvcResult submit(String id, Who who, String content, int expectedStatus) throws Exception {
+        return mvc.perform(as(post("/api/v1/assessment-attempts/" + id + "/submit"), who, true)
+                .contentType("application/json").content(content)).andExpect(status().is(expectedStatus)).andReturn();
+    }
+
+    private JsonNode summary(Fx fx, Who who) throws Exception {
+        return body(mvc.perform(as(get("/api/v1/lessons/" + fx.slug() + "/assessment/summary"), who, false))
+                .andExpect(status().isOk()).andReturn());
+    }
+
+    @Test void aFullyCorrectSubmissionPassesAndReturnsTheResultWithoutAuthoredKeys() throws Exception {
+        Fx fx = lesson(6, SIX);
+        Who user = newUser();
+        JsonNode view = view(fx, user, 201);
+        String id = view.path("attemptId").asText();
+        int version = answerAll(id, user, view, Set.of());
+        clock.set(T0.plusSeconds(90));
+        MvcResult submitted = submit(id, user, "{\"version\":" + version + "}", 200);
+        String raw = submitted.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        JsonNode result = json.readTree(raw);
+        assertEquals("submitted", result.path("status").asText());
+        assertEquals(id, result.path("attemptId").asText());
+        assertEquals(100, result.path("scorePercent").asInt());
+        assertEquals(6, result.path("correctCount").asInt());
+        assertEquals(6, result.path("total").asInt());
+        assertTrue(result.path("passed").asBoolean());
+        assertEquals(clock.get().toString(), result.path("submittedAt").asText());
+        assertEquals(6, result.path("questions").size());
+        for (JsonNode q : result.path("questions")) {
+            assertTrue(q.path("correct").asBoolean());
+            assertTrue(q.path("explanationVi").asText().startsWith("EXPL-SECRET"), "explanations are part of the result");
+            assertEquals(q.path("yourAnswer"), q.path("correctAnswer"));
+            assertTrue(q.has("promptVi") && q.has("position") && q.has("revision") && q.has("kind"));
+        }
+        // The result repeats the question content the client already had, in the attempt's opaque keys.
+        for (int i = 0; i < 6; i++) {
+            JsonNode before = view.path("questions").get(i), after = result.path("questions").get(i);
+            for (String field : List.of("questionId", "kind", "position", "promptVi", "options", "pairsLeft", "pairsRight", "segments", "textJa"))
+                assertEquals(before.path(field), after.path(field), field);
+        }
+        for (String forbidden : List.of("correctOptionKey", "acceptedAnswers", "ans-", "pair-", "seg-"))
+            assertFalse(raw.contains(forbidden), forbidden + " leaked");
+        for (UUID q : fx.questionIds()) assertFalse(raw.contains(q.toString()), "canonical question id leaked");
+        // The typed correct answer is the first authored variant.
+        JsonNode typed = null;
+        for (JsonNode q : result.path("questions")) if (q.path("kind").asText().equals("typed_answer")) typed = q;
+        assertEquals("ひみつ", typed.path("correctAnswer").path("text").asText());
+
+        UUID attemptId = UUID.fromString(id);
+        assertEquals("submitted", statusOf(id));
+        assertEquals(6, count("SELECT count(*) FROM assessment_attempt_answers WHERE attempt_id=? AND correct", attemptId));
+        assertEquals(1, count("SELECT count(*) FROM assessment_attempts WHERE id=? AND score_percent=100 AND correct_count=6 AND total_count=6 AND passed AND submitted_at IS NOT NULL", attemptId));
+        // GET of a submitted attempt returns the same result.
+        assertEquals(result, body(getAttempt(id, user, 200)));
+        assertEquals(1, passes.stream().filter(p -> p.attemptId().equals(attemptId)).count());
+        var event = passes.stream().filter(p -> p.attemptId().equals(attemptId)).findFirst().orElseThrow();
+        assertEquals(fx.lessonId(), event.lessonId());
+        assertFalse(event.actor().guest());
+        assertEquals(clock.get(), event.submittedAt());
+    }
+
+    @Test void aMixedSubmissionIsGradedPerQuestionAndFailsBelowEightyPercent() throws Exception {
+        Fx fx = lesson(6, SIX);
+        Who guest = unlockedGuest(fx);
+        JsonNode view = view(fx, guest, 201);
+        String id = view.path("attemptId").asText();
+        int version = answerAll(id, guest, view, Set.of("single_choice", "ordering")); // 4 of 6 = 66%
+        JsonNode result = body(submit(id, guest, "{\"version\":" + version + "}", 200));
+        assertEquals(66, result.path("scorePercent").asInt());
+        assertEquals(4, result.path("correctCount").asInt());
+        assertFalse(result.path("passed").asBoolean());
+        for (JsonNode q : result.path("questions")) {
+            boolean shouldBeWrong = q.path("kind").asText().equals("single_choice") || q.path("kind").asText().equals("ordering");
+            assertEquals(!shouldBeWrong, q.path("correct").asBoolean(), q.path("kind").asText());
+            if (shouldBeWrong) assertNotEquals(q.path("yourAnswer"), q.path("correctAnswer"));
+        }
+        assertEquals(0, passes.stream().filter(p -> p.attemptId().toString().equals(id)).count(), "no pass event for a failure");
+        assertTrue(db.queryForObject("SELECT passed FROM assessment_attempts WHERE id=?", Boolean.class, UUID.fromString(id)) == Boolean.FALSE);
+    }
+
+    @Test void theEightyPercentBoundaryPasses() throws Exception {
+        Fx fx = lesson(5, SIX.subList(0, 5));
+        Who user = newUser();
+        JsonNode view = view(fx, user, 201);
+        String id = view.path("attemptId").asText();
+        int version = answerAll(id, user, view, Set.of("ordering")); // 4 of 5 = 80%
+        JsonNode result = body(submit(id, user, "{\"version\":" + version + "}", 200));
+        assertEquals(80, result.path("scorePercent").asInt());
+        assertTrue(result.path("passed").asBoolean());
+    }
+
+    @Test void incompleteStaleExpiredAndForeignSubmissionsAreRefused() throws Exception {
+        Fx fx = lesson(6, SIX);
+        Who user = newUser(), other = newUser();
+        JsonNode view = view(fx, user, 201);
+        String id = view.path("attemptId").asText();
+        JsonNode q0 = view.path("questions").get(0);
+        putAnswers(id, user, save(1, q0.path("questionId").asText(), answerFor(q0, true)), 200);
+        assertEquals("attempt_incomplete", body(submit(id, user, "{\"version\":2}", 422)).path("code").asText());
+        assertEquals("in_progress", statusOf(id));
+        JsonNode stale = body(submit(id, user, "{\"version\":1}", 409));
+        assertEquals("attempt_version_conflict", stale.path("code").asText());
+        assertEquals(id, stale.path("attempt").path("attemptId").asText());
+        assertEquals(2, stale.path("attempt").path("version").asInt());
+        submit(id, user, "{}", 400);
+        submit(id, user, "{\"version\":\"2\"}", 400);
+        assertEquals("attempt_not_found", body(submit(id, other, "{\"version\":2}", 404)).path("code").asText());
+        mvc.perform(as(post("/api/v1/assessment-attempts/" + id + "/submit"), user, false)
+                .contentType("application/json").content("{\"version\":2}")).andExpect(status().isForbidden());
+        assertEquals("in_progress", statusOf(id));
+        clock.set(T0.plus(Duration.ofDays(8)));
+        assertEquals("attempt_expired", body(submit(id, user, "{\"version\":2}", 410)).path("code").asText());
+        assertEquals("expired", statusOf(id));
+        assertEquals(0, count("SELECT count(*) FROM assessment_attempts WHERE lesson_id=? AND status='submitted'", fx.lessonId()));
+    }
+
+    @Test void submittingTwiceReturnsTheSameResultAndLaterWritesAreRefused() throws Exception {
+        Fx fx = lesson(6, SIX);
+        Who user = newUser();
+        JsonNode view = view(fx, user, 201);
+        String id = view.path("attemptId").asText();
+        int version = answerAll(id, user, view, Set.of("typed_answer"));
+        String first = submit(id, user, "{\"version\":" + version + "}", 200).getResponse().getContentAsString(StandardCharsets.UTF_8);
+        clock.set(T0.plus(Duration.ofHours(5)));
+        // Repeats, even with an outdated version, return exactly the stored result.
+        assertEquals(first, submit(id, user, "{\"version\":" + version + "}", 200).getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(first, submit(id, user, "{\"version\":1}", 200).getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(first, getAttempt(id, user, 200).getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(1, count("SELECT count(*) FROM assessment_attempts WHERE lesson_id=? AND status='submitted'", fx.lessonId()));
+        assertEquals("attempt_not_in_progress", body(restart(id, user, "{\"version\":" + version + "}", 409)).path("code").asText());
+        JsonNode q0 = view.path("questions").get(0);
+        assertEquals("attempt_not_in_progress", body(putAnswers(id, user, save(version, q0.path("questionId").asText(), answerFor(q0, true)), 409)).path("code").asText());
+        // Even long after the retention window the result stays readable.
+        clock.set(T0.plus(Duration.ofDays(30)));
+        assertEquals(first, getAttempt(id, user, 200).getResponse().getContentAsString(StandardCharsets.UTF_8));
+        // A new attempt can start after submission.
+        JsonNode next = view(fx, user, 201);
+        assertNotEquals(id, next.path("attemptId").asText());
+        assertEquals(0, next.path("answers").size());
+    }
+
+    @Test void concurrentSubmissionsProduceOneResult() throws Exception {
+        Fx fx = lesson(6, SIX);
+        Who guest = unlockedGuest(fx);
+        JsonNode view = view(fx, guest, 201);
+        String id = view.path("attemptId").asText();
+        int version = answerAll(id, guest, view, Set.of());
+        int threads = 5;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads), go = new CountDownLatch(1);
+        List<Future<String>> results = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            results.add(pool.submit(() -> {
+                ready.countDown();
+                go.await();
+                MvcResult r = mvc.perform(as(post("/api/v1/assessment-attempts/" + id + "/submit"), guest, true)
+                        .contentType("application/json").content("{\"version\":" + version + "}")).andReturn();
+                return r.getResponse().getStatus() + ":" + r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+            }));
+        }
+        ready.await();
+        go.countDown();
+        Set<String> distinct = new HashSet<>();
+        for (Future<String> f : results) distinct.add(f.get(30, TimeUnit.SECONDS));
+        pool.shutdownNow();
+        assertEquals(1, distinct.size(), distinct.toString());
+        assertTrue(distinct.iterator().next().startsWith("200:"));
+        assertEquals(1, count("SELECT count(*) FROM assessment_attempts WHERE id=? AND status='submitted'", UUID.fromString(id)));
+        assertEquals(1, passes.stream().filter(p -> p.attemptId().toString().equals(id)).count());
+    }
+
+    @Test void rightsLossBeforeSubmissionStopsTheAttemptWithoutAScore() throws Exception {
+        Fx fx = lesson(6, SIX);
+        Who user = newUser();
+        JsonNode view = view(fx, user, 201);
+        String id = view.path("attemptId").asText();
+        int version = answerAll(id, user, view, Set.of());
+        db.update("UPDATE content_rights SET clearance_status='revoked' WHERE id=?", fx.questionRights().get(3));
+        assertEquals("assessment_unavailable", body(submit(id, user, "{\"version\":" + version + "}", 409)).path("code").asText());
+        assertEquals("stopped", statusOf(id));
+        assertEquals(1, count("SELECT count(*) FROM assessment_attempts WHERE id=? AND score_percent IS NULL AND passed IS NULL AND submitted_at IS NULL", UUID.fromString(id)));
+        assertEquals(0, count("SELECT count(*) FROM assessment_attempt_answers WHERE attempt_id=? AND correct IS NOT NULL", UUID.fromString(id)));
+        assertEquals(0, passes.stream().filter(p -> p.attemptId().toString().equals(id)).count());
+        assertFalse(summary(fx, user).path("passed").asBoolean());
+    }
+
+    @Test void aSubmittedResultIsWithheldAfterRightsLossButTheScoreRemainsInTheSummary() throws Exception {
+        Fx fx = lesson(6, SIX);
+        Who user = newUser();
+        JsonNode view = view(fx, user, 201);
+        String id = view.path("attemptId").asText();
+        int version = answerAll(id, user, view, Set.of());
+        submit(id, user, "{\"version\":" + version + "}", 200);
+        db.update("UPDATE content_rights SET clearance_status='revoked' WHERE id=?", fx.questionRights().get(0));
+        assertEquals("assessment_unavailable", body(getAttempt(id, user, 409)).path("code").asText());
+        assertEquals("assessment_unavailable", body(submit(id, user, "{\"version\":" + version + "}", 409)).path("code").asText());
+        JsonNode summary = summary(fx, user);
+        assertFalse(summary.path("hasAssessment").asBoolean());
+        assertTrue(summary.path("passed").asBoolean(), "an earned pass is never revoked");
+        assertEquals(100, summary.path("best").path("scorePercent").asInt());
+        assertEquals("submitted", statusOf(id));
+    }
+
+    @Test void summaryTracksBestLatestAndPassAcrossAttempts() throws Exception {
+        Fx fx = lesson(6, SIX);
+        Who user = newUser();
+        // 1: fails at t+1m (66%)
+        clock.set(T0.plusSeconds(60));
+        String first = runAttempt(fx, user, Set.of("ordering", "typed_answer"));
+        JsonNode s1 = summary(fx, user);
+        assertFalse(s1.path("passed").asBoolean());
+        assertEquals(first, s1.path("best").path("attemptId").asText());
+        assertEquals(first, s1.path("latest").path("attemptId").asText());
+        assertEquals(66, s1.path("best").path("scorePercent").asInt());
+        assertTrue(s1.path("inProgressAttemptId").isNull());
+        // 2: passes with 100% at t+2m
+        clock.set(T0.plusSeconds(120));
+        String second = runAttempt(fx, user, Set.of());
+        // 3: passes with 100% too at t+3m: the earlier one stays best
+        clock.set(T0.plusSeconds(180));
+        String third = runAttempt(fx, user, Set.of());
+        // 4: fails at t+4m: pass is not revoked, latest moves on
+        clock.set(T0.plusSeconds(240));
+        String fourth = runAttempt(fx, user, Set.of("single_choice", "matching_pairs", "fill_text"));
+        JsonNode s = summary(fx, user);
+        assertTrue(s.path("passed").asBoolean());
+        assertEquals(second, s.path("best").path("attemptId").asText());
+        assertEquals(100, s.path("best").path("scorePercent").asInt());
+        assertTrue(s.path("best").path("passed").asBoolean());
+        assertEquals(fourth, s.path("latest").path("attemptId").asText());
+        assertEquals(50, s.path("latest").path("scorePercent").asInt());
+        assertFalse(s.path("latest").path("passed").asBoolean());
+        assertEquals(T0.plusSeconds(240).toString(), s.path("latest").path("submittedAt").asText());
+        assertNotEquals(third, s.path("best").path("attemptId").asText());
+        // Another actor's history is separate.
+        assertFalse(summary(fx, newUser()).path("passed").asBoolean());
+        assertTrue(summary(fx, newUser()).path("best").isNull());
+    }
+
+    private String runAttempt(Fx fx, Who who, Set<String> wrong) throws Exception {
+        JsonNode view = view(fx, who, 201);
+        String id = view.path("attemptId").asText();
+        int version = answerAll(id, who, view, wrong);
+        submit(id, who, "{\"version\":" + version + "}", 200);
+        return id;
+    }
+
+    @Test void aFailingPassListenerRollsTheWholeSubmissionBack() throws Exception {
+        Fx fx = lesson(6, SIX);
+        Who user = newUser();
+        JsonNode view = view(fx, user, 201);
+        String id = view.path("attemptId").asText();
+        int version = answerAll(id, user, view, Set.of());
+        failListener.set(true);
+        try {
+            assertThrows(Exception.class, () -> submit(id, user, "{\"version\":" + version + "}", 200));
+        } finally { failListener.set(false); }
+        assertEquals("in_progress", statusOf(id));
+        assertEquals(0, count("SELECT count(*) FROM assessment_attempt_answers WHERE attempt_id=? AND correct IS NOT NULL", UUID.fromString(id)));
+        assertEquals(200, submit(id, user, "{\"version\":" + version + "}", 200).getResponse().getStatus());
+        assertEquals(1, passes.stream().filter(p -> p.attemptId().toString().equals(id)).count());
     }
 }

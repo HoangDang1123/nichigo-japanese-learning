@@ -11,4 +11,7 @@ public class AssessmentConfig {
     /** Source of question selection and shuffling; tests replace it with a seeded generator. */
     @Bean
     RandomGenerator assessmentRandom() { return new SecureRandom(); }
+
+    @Bean
+    AssessmentGrader assessmentGrader(tools.jackson.databind.ObjectMapper json) { return new AssessmentGrader(json); }
 }

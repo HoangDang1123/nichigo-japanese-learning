@@ -19,7 +19,9 @@ public final class CanonicalContentValidator {
     public static final int MAX_RECORDS = 5000;
     public static final int MAX_REFERENCES = 20000;
     public static final int MAX_DIAGNOSTICS = 200;
-    private static final List<String> FILE_TYPES = List.of("rights", "media", "items", "lessons", "paths");
+    private static final List<String> FILE_TYPES = List.of("rights", "media", "items", "questions", "lessons", "paths");
+    private static final List<String> QUESTION_KINDS = List.of("single_choice", "matching_pairs", "fill_blank", "ordering", "typed_answer");
+    private static final String BLANK_SLOT = "\uFF3B\uFF3F\uFF3D";
     private final ContentSchemaValidator schemas;
     private final String version;
 
@@ -47,6 +49,10 @@ public final class CanonicalContentValidator {
             context.error("CONTENT_INVALID_RECORD_SET", "records", null, null, null, "", null);
             return;
         }
+        if (!version.equals("1.2") && !groups.getOrDefault("questions", List.of()).isEmpty()) {
+            context.error("PACKAGE_VERSION_UNSUPPORTED", "manifest.json", null, null, "schemaVersion", "/schemaVersion", null);
+            return;
+        }
         validateEntries(groups, context);
         validateReferences(groups, resolver, context);
     }
@@ -70,10 +76,12 @@ public final class CanonicalContentValidator {
                 JsonNode node = entry.node();
                 String key = entry.key();
                 schemas.validate(type.equals("items") ? "item" : type.equals("lessons") ? "lesson"
-                        : type.equals("paths") ? "path" : type.equals("media") ? "media" : "rights",
+                        : type.equals("paths") ? "path" : type.equals("media") ? "media"
+                        : type.equals("questions") ? "question" : "rights",
                         node, entry.pointer(), issue(context, entry.file(), entry.line(), entry.row(), key));
                 if (key != null && !keys.add(key)) error(context, "CONTENT_DUPLICATE_KEY", entry, "/key");
                 if (type.equals("items")) validateItem(entry, context);
+                if (type.equals("questions")) validateQuestion(entry, context);
                 if (type.equals("media")) validateMedia(entry, context);
                 if (type.equals("rights")) validateRights(entry, context);
                 if (type.equals("lessons")) validateLesson(entry, context);
@@ -117,7 +125,7 @@ public final class CanonicalContentValidator {
             }
         }
         duplicatePositions(item.path("mediaRefs"), entry, "/mediaRefs", "position", context);
-        if (version.equals("1.1") && kind != null) {
+        if (!version.equals("1.0") && kind != null) {
             int strokes = 0;
             for (JsonNode ref : item.path("mediaRefs"))
                 if ("stroke-order".equals(text(ref, "role"))) {
@@ -128,6 +136,75 @@ public final class CanonicalContentValidator {
         }
         for (String tag : List.of("knowledgeDomains", "languageSkills", "topics"))
             duplicateStrings(item.path(tag), entry, "/" + tag, context);
+    }
+
+    private void validateQuestion(CanonicalRecord entry, Context context) {
+        JsonNode question = entry.node();
+        String kind = text(question, "kind");
+        JsonNode payload = question.path("payload");
+        if (kind == null || !QUESTION_KINDS.contains(kind) || !payload.isObject()) return;
+        schemas.validate("question-" + kind.replace('_', '-'), payload, entry.pointer() + "/payload",
+                issue(context, entry.file(), entry.line(), entry.row(), entry.key()));
+        duplicateStrings(payload.path("itemRefs"), entry, "/payload/itemRefs", context);
+        switch (kind) {
+            case "single_choice" -> {
+                duplicateKeys(payload.path("options"), entry, "/payload/options", context);
+                requireOption(payload, entry, context);
+            }
+            case "matching_pairs" -> duplicateKeys(payload.path("pairs"), entry, "/payload/pairs", context);
+            case "ordering" -> duplicateKeys(payload.path("segments"), entry, "/payload/segments", context);
+            case "fill_blank" -> {
+                String textJa = text(payload, "textJa");
+                if (textJa != null) {
+                    int slots = 0;
+                    for (int at = textJa.indexOf(BLANK_SLOT); at >= 0; at = textJa.indexOf(BLANK_SLOT, at + 1)) slots++;
+                    if (slots != 1) error(context, "QUESTION_BLANK_SLOT_COUNT", entry, "/payload/textJa");
+                }
+                boolean answers = payload.has("acceptedAnswers");
+                boolean choice = payload.has("options") || payload.has("correctOptionKey");
+                if (answers && choice) error(context, "QUESTION_FILL_BLANK_MODE_CONFLICT", entry, "/payload");
+                else if (!answers && !choice) error(context, "QUESTION_FILL_BLANK_ANSWER_REQUIRED", entry, "/payload");
+                else if (choice) {
+                    if (!payload.has("options") || !payload.has("correctOptionKey"))
+                        error(context, "QUESTION_FILL_BLANK_OPTIONS_INCOMPLETE", entry, "/payload");
+                    else {
+                        duplicateKeys(payload.path("options"), entry, "/payload/options", context);
+                        requireOption(payload, entry, context);
+                    }
+                }
+            }
+            default -> { }
+        }
+        if (kind.equals("fill_blank") || kind.equals("typed_answer")) {
+            JsonNode accepted = payload.path("acceptedAnswers");
+            duplicateStrings(accepted, entry, "/payload/acceptedAnswers", context);
+            for (int i = 0; i < accepted.size(); i++)
+                if (accepted.get(i).isTextual() && !isKanaAnswer(accepted.get(i).asText()))
+                    error(context, "QUESTION_ANSWER_NOT_KANA", entry, "/payload/acceptedAnswers/" + i);
+        }
+    }
+
+    private void requireOption(JsonNode payload, CanonicalRecord entry, Context context) {
+        String correct = text(payload, "correctOptionKey");
+        if (correct == null) return;
+        boolean found = false;
+        for (JsonNode option : payload.path("options")) found |= correct.equals(text(option, "key"));
+        if (!found) error(context, "QUESTION_CORRECT_OPTION_MISSING", entry, "/payload/correctOptionKey");
+    }
+
+    /** ADR-030: authored answers are kana, the prolonged sound mark, the punctuation and spaces only. */
+    static boolean isKanaAnswer(String value) {
+        boolean letter = false;
+        for (int i = 0; i < value.length(); ) {
+            int cp = value.codePointAt(i);
+            i += Character.charCount(cp);
+            boolean hiragana = cp >= 0x3041 && cp <= 0x3096 || cp == 0x309D || cp == 0x309E;
+            boolean katakana = cp >= 0x30A1 && cp <= 0x30FA || cp == 0x30FD || cp == 0x30FE;
+            if (hiragana || katakana) letter = true;
+            else if (cp != 0x30FC && cp != 0x3001 && cp != 0x3002 && cp != 0x30FB && cp != 0x20 && cp != 0x3000)
+                return false;
+        }
+        return letter;
     }
 
     private void validateMedia(CanonicalRecord entry, Context context) {
@@ -162,6 +239,7 @@ public final class CanonicalContentValidator {
             duplicatePositions(node.path("sections").get(i).path("items"), entry,
                     "/sections/" + i + "/items", "position", context);
         duplicateStrings(node.path("prerequisites"), entry, "/prerequisites", context);
+        duplicateStrings(node.path("assessment").path("questionKeys"), entry, "/assessment/questionKeys", context);
         if (entry.key() != null) for (JsonNode prior : node.path("prerequisites"))
             if (prior.isTextual() && entry.key().equals(prior.asText()))
                 error(context, "LESSON_SELF_PREREQUISITE", entry, "/prerequisites");
@@ -227,11 +305,13 @@ public final class CanonicalContentValidator {
 
     private void validateReferences(Map<String, List<CanonicalRecord>> groups, ContentReferenceResolver resolver, Context context) {
         Map<String, CanonicalRecord> items = index(groups.getOrDefault("items", List.of()));
+        Map<String, CanonicalRecord> questions = index(groups.getOrDefault("questions", List.of()));
         Map<String, CanonicalRecord> lessons = index(groups.getOrDefault("lessons", List.of()));
         Map<String, CanonicalRecord> media = index(groups.getOrDefault("media", List.of()));
         Map<String, CanonicalRecord> rights = index(groups.getOrDefault("rights", List.of()));
         Set<String> itemKeys = new HashSet<>(items.keySet()), lessonKeys = new HashSet<>(lessons.keySet());
         Set<String> mediaKeys = new HashSet<>(media.keySet()), rightsKeys = new HashSet<>(rights.keySet());
+        Set<String> questionKeys = new HashSet<>(questions.keySet());
         for (String type : FILE_TYPES) for (CanonicalRecord entry : groups.getOrDefault(type, List.of())) {
             add(rightsKeys, text(entry.node(), "rightsKey"));
             if (entry.node().has("payload")) {
@@ -246,6 +326,8 @@ public final class CanonicalContentValidator {
                     for (JsonNode ref : section.path("items")) add(itemKeys, text(ref, "itemKey"));
                 for (JsonNode prior : entry.node().path("prerequisites"))
                     if (prior.isTextual()) add(lessonKeys, prior.asText());
+                for (JsonNode key : entry.node().path("assessment").path("questionKeys"))
+                    if (key.isTextual()) add(questionKeys, key.asText());
             }
             if (entry.node().has("stages")) for (JsonNode stage : entry.node().path("stages")) {
                 add(rightsKeys, text(stage, "rightsKey"));
@@ -255,7 +337,9 @@ public final class CanonicalContentValidator {
                 }
             }
         }
-        int references = itemKeys.size() + lessonKeys.size() + mediaKeys.size() + rightsKeys.size();
+        int references = itemKeys.size() + lessonKeys.size() + mediaKeys.size() + rightsKeys.size() + questionKeys.size();
+        for (CanonicalRecord entry : groups.getOrDefault("questions", List.of()))
+            references += entry.node().path("payload").path("itemRefs").size();
         for (CanonicalRecord entry : groups.getOrDefault("items", List.of())) {
             JsonNode payload = entry.node().path("payload");
             references += entry.node().path("mediaRefs").size() + payload.path("exampleRefs").size()
@@ -265,6 +349,7 @@ public final class CanonicalContentValidator {
         for (CanonicalRecord entry : groups.getOrDefault("lessons", List.of())) {
             references += entry.node().path("prerequisites").size();
             for (JsonNode section : entry.node().path("sections")) references += section.path("items").size();
+            references += entry.node().path("assessment").path("questionKeys").size();
         }
         for (CanonicalRecord entry : groups.getOrDefault("paths", List.of()))
             for (JsonNode stage : entry.node().path("stages"))
@@ -276,7 +361,7 @@ public final class CanonicalContentValidator {
         ContentReferenceResolver.Snapshot existing;
         try {
             existing = resolver == null ? ContentReferenceResolver.Snapshot.empty() :
-                    resolver.resolve(new ContentReferenceResolver.Request(itemKeys, lessonKeys, mediaKeys, rightsKeys));
+                    resolver.resolve(new ContentReferenceResolver.Request(itemKeys, lessonKeys, mediaKeys, rightsKeys, questionKeys));
         } catch (RuntimeException ex) {
             context.error("REFERENCE_LOOKUP_UNAVAILABLE", "manifest.json", null, null, null, "", null);
             return;
@@ -308,7 +393,7 @@ public final class CanonicalContentValidator {
                 String mediaKey=text(mediaRef, "mediaKey");
                 reference(mediaKey, media,
                         existing.mediaKinds().keySet(), resolver, entry, "/mediaRefs/" + i + "/mediaKey", context);
-                if (version.equals("1.1") && mediaKey != null && "stroke-order".equals(text(mediaRef, "role"))) {
+                if (!version.equals("1.0") && mediaKey != null && "stroke-order".equals(text(mediaRef, "role"))) {
                     String mediaKind=media.containsKey(mediaKey) ? text(media.get(mediaKey).node(), "kind")
                             : existing.mediaKinds().get(mediaKey);
                     if (mediaKind != null && !mediaKind.equals("writing"))
@@ -321,6 +406,17 @@ public final class CanonicalContentValidator {
                         "/payload/turns/" + i + "/audioKey", context);
             }
         }
+        for (CanonicalRecord entry : groups.getOrDefault("questions", List.of())) {
+            String key = entry.key();
+            if (key != null && existing.questionKinds().containsKey(key)
+                    && !existing.questionKinds().get(key).equals(text(entry.node(), "kind")))
+                error(context, "CONTENT_KIND_CONFLICT", entry, "/kind");
+            JsonNode refs = entry.node().path("payload").path("itemRefs");
+            for (int i = 0; i < refs.size(); i++)
+                if (refs.get(i).isTextual())
+                    reference(refs.get(i).asText(), items, existing.itemKinds().keySet(), resolver, entry,
+                            "/payload/itemRefs/" + i, context);
+        }
         Map<String, Set<String>> graph = new HashMap<>(existing.lessonPrerequisites());
         for (CanonicalRecord entry : groups.getOrDefault("lessons", List.of())) {
             Set<String> priors = new HashSet<>();
@@ -331,6 +427,11 @@ public final class CanonicalContentValidator {
                 reference(ref.asText(), lessons, existing.lessonKeys(), resolver, entry,
                         "/prerequisites/" + i, context);
             }
+            JsonNode bank = entry.node().path("assessment").path("questionKeys");
+            for (int i = 0; i < bank.size(); i++)
+                if (bank.get(i).isTextual())
+                    reference(bank.get(i).asText(), questions, existing.questionKinds().keySet(), resolver, entry,
+                            "/assessment/questionKeys/" + i, context);
             if (entry.key() != null) graph.put(entry.key(), priors);
             for (int si = 0; si < entry.node().path("sections").size(); si++) {
                 JsonNode section = entry.node().path("sections").get(si);

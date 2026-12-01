@@ -49,14 +49,15 @@ public class ContentImportService {
         }
         db.execute("SET CONSTRAINTS lesson_sections_lesson_id_position_key, lesson_items_section_id_position_key, path_stages_path_id_position_key, stage_chapters_stage_id_position_key, chapter_lessons_chapter_id_position_key DEFERRED");
         Map<String, Integer> counts = new HashMap<>();
-        for (String type : List.of("rights", "media", "items", "lessons", "paths")) {
+        for (String type : List.of("rights", "media", "items", "questions", "lessons", "paths")) {
             List<CanonicalRecord> records = parsed.records().getOrDefault(type, List.of());
             for (CanonicalRecord record : records) {
                 switch (type) {
                     case "rights" -> rights(record.node());
                     case "media" -> media(record.node(), packageKey, version);
                     case "items" -> item(record.node(), packageKey, version);
-                    case "lessons" -> lesson(record.node(), packageKey, version);
+                    case "questions" -> question(record.node(), packageKey, version);
+                    case "lessons" -> lesson(record.node(), packageKey, version, value(parsed.manifest(), "schemaVersion"));
                     case "paths" -> path(record.node(), packageKey, version);
                     default -> throw new IllegalStateException(type);
                 }
@@ -74,7 +75,8 @@ public class ContentImportService {
             itemEdges(record.node(), value(parsed.manifest(), "schemaVersion"));
         UUID batchId = UUID.randomUUID();
         String jsonCounts = "{\"rights\":" + counts.get("rights") + ",\"media\":" + counts.get("media")
-                + ",\"items\":" + counts.get("items") + ",\"lessons\":" + counts.get("lessons")
+                + ",\"items\":" + counts.get("items") + ",\"questions\":" + counts.get("questions")
+                + ",\"lessons\":" + counts.get("lessons")
                 + ",\"paths\":" + counts.get("paths") + "}";
         db.update("INSERT INTO content_import_batches(id,package_key,package_version,checksum_sha256,operator_id,entity_counts) VALUES (?,?,?,?,?,?::jsonb)",
                 batchId, packageKey, version, checksum, operator.id(), jsonCounts);
@@ -125,7 +127,7 @@ public class ContentImportService {
     private void itemEdges(JsonNode n, String schemaVersion) {
         // A 1.0 package has no ordered Item edge contract, so it must not
         // reconcile relationships authored by a later package version.
-        if (!"1.1".equals(schemaVersion)) return;
+        if (!List.of("1.1", "1.2").contains(schemaVersion)) return;
         UUID source = id("content_items", "stable_key", value(n, "key"));
         db.update("DELETE FROM content_item_edges WHERE source_item_id=?", source);
         String field = switch (value(n, "kind")) {
@@ -141,7 +143,17 @@ public class ContentImportService {
                     source, id("content_items", "stable_key", target.asText()), role, position++);
     }
 
-    private void lesson(JsonNode n, String owner, String version) {
+    private void question(JsonNode n, String owner, String version) {
+        Root r = root("question", "questions", "stable_key", value(n,"key"), owner, version, value(n,"kind"));
+        UUID rights = id("content_rights", "stable_key", value(n,"rightsKey"));
+        if (r.created) db.update("INSERT INTO questions(id,stable_key,kind,payload,rights_id) VALUES (?,?,?,?::jsonb,?)",
+                r.id,value(n,"key"),value(n,"kind"),n.path("payload").toString(),rights);
+        else db.update("UPDATE questions SET payload=?::jsonb,rights_id=?,edit_version=edit_version+1,editorial_status='draft',updated_at=now() WHERE id=?",
+                n.path("payload").toString(),rights,r.id);
+        ownership("question",r,owner,version);
+    }
+
+    private void lesson(JsonNode n, String owner, String version, String schemaVersion) {
         Root r = root("lesson","lessons","stable_key",value(n,"key"),owner,version,null);
         UUID rights = id("content_rights","stable_key",value(n,"rightsKey"));
         if (r.created) db.update("INSERT INTO lessons(id,stable_key,slug,title_vi,summary_vi,rights_id,jlpt_level_code,communication_level_code) VALUES (?,?,?,?,?,?,?,?)",
@@ -178,6 +190,20 @@ public class ContentImportService {
                 db.update("DELETE FROM lesson_items WHERE section_id=?",old);
                 db.update("DELETE FROM lesson_sections WHERE id=?",old);
             }
+        // Only schema 1.2 authors an assessment; 1.0/1.1 packages leave a configured one untouched (as for Item edges).
+        if ("1.2".equals(schemaVersion)) {
+            db.update("DELETE FROM lesson_assessment_questions WHERE lesson_id=?",r.id);
+            db.update("DELETE FROM lesson_assessments WHERE lesson_id=?",r.id);
+            if (n.has("assessment")) {
+                JsonNode a = n.path("assessment");
+                db.update("INSERT INTO lesson_assessments(lesson_id,size,pass_percent) VALUES (?,?,?)",
+                        r.id,a.path("size").asInt(),a.path("passPercent").asInt());
+                int position = 1;
+                for (JsonNode key : a.path("questionKeys"))
+                    db.update("INSERT INTO lesson_assessment_questions(lesson_id,position,question_id) VALUES (?,?,?)",
+                            r.id,position++,id("questions","stable_key",key.asText()));
+            }
+        }
         ownership("lesson",r,owner,version);
     }
 

@@ -37,7 +37,7 @@ public class ContentReviewService {
     @Transactional
     public long reviewLanguage(String kind,String key,long expectedVersion,ContentOperatorAuth.Principal operator) {
         require(operator);
-        String table=switch(kind){case "media"->"media_assets";case "item"->"content_items";case "lesson"->"lessons";case "path"->"learning_paths";default->throw new IllegalArgumentException("Unknown content kind.");};
+        String table=switch(kind){case "media"->"media_assets";case "item"->"content_items";case "question"->"questions";case "lesson"->"lessons";case "path"->"learning_paths";default->throw new IllegalArgumentException("Unknown content kind.");};
         String column=kind.equals("path")?"slug":"stable_key";
         List<Map<String,Object>> rows=db.queryForList("SELECT id,edit_version FROM "+table+" WHERE "+column+"=? FOR UPDATE",key);
         if (rows.size()!=1 || ((Number)rows.getFirst().get("edit_version")).longValue()!=expectedVersion)

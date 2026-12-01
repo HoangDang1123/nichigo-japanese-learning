@@ -29,6 +29,8 @@ public class JdbcContentReferenceResolver implements ContentReferenceResolver {
                 "SELECT stable_key, media_kind AS value FROM media_assets WHERE stable_key IN (:keys)");
         Map<String, String> rights = lookup(request.rightsKeys(),
                 "SELECT stable_key, clearance_status AS value FROM content_rights WHERE stable_key IN (:keys)");
+        Map<String, String> questions = lookup(request.questionKeys(),
+                "SELECT stable_key, kind AS value FROM questions WHERE stable_key IN (:keys)");
         Map<String, String> lessons = lookup(request.lessonKeys(),
                 "SELECT stable_key, stable_key AS value FROM lessons WHERE stable_key IN (:keys)");
         Map<String, Set<String>> graph = new HashMap<>();
@@ -62,7 +64,7 @@ public class JdbcContentReferenceResolver implements ContentReferenceResolver {
                 throw new IllegalStateException("Existing prerequisite graph exceeds validation limit");
             frontier = next;
         }
-        return new Snapshot(items, lessons.keySet(), media, rights, graph);
+        return new Snapshot(items, lessons.keySet(), media, rights, graph, questions);
     }
 
     private Map<String, String> lookup(Set<String> keys, String sql) {

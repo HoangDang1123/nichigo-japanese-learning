@@ -24,8 +24,15 @@ Only eligible published Lessons appear in `GET /api/v1/progress`. The frontend c
 
 ## Storage
 
-- `lesson_completion(id, user_id | guest_id (exactly one), lesson_id, completed_at, source, assessment_attempt_id null)`, unique per (actor, lesson).
+- `lesson_completions(id, user_id | guest_id (exactly one), lesson_id, completed_at, source, assessment_attempt_id null)`, unique per (actor, lesson).
 - `lesson_activity(user_id | guest_id, lesson_id, last_opened_at)`, unique per (actor, lesson).
+
+## Clarifications from the backend implementation — DELEGATED, PENDING PO REVIEW
+
+- Table names are plural (`lesson_completions`, `lesson_activity`); the migration is Flyway V13. Details and verification: [JPN-040 progress backend](JPN-040-progress-backend.md).
+- Explicit completion returns an existing completion unchanged (any source) before it checks for an Assessment; `409 completion_requires_assessment` applies only when no completion exists yet and the current published Lesson revision pins an assessment (whether or not it is currently available).
+- `lastOpenedAt` is written after a successful full Lesson read by a separate transaction; a write failure is logged and the read still succeeds.
+- `GET /progress` also hides an in-progress attempt whose Lesson revision or drawn Question revisions are no longer eligible, and one whose `expiresAt` has passed.
 
 ## Not in this contract
 

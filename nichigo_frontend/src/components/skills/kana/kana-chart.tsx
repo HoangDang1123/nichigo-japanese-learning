@@ -1,3 +1,4 @@
+import Link from "next/link";
 import * as React from "react";
 import {
   KANA_CELLS,
@@ -141,7 +142,8 @@ function StrokeAttribution() {
     <p className={styles.attribution} data-kana-stroke-attribution>
       Hướng dẫn thứ tự nét viết dùng dữ liệu từ{" "}
       <a href={url} target="_blank" rel="noopener noreferrer">{name}</a>{" "}
-      (<a href={licenseUrl} target="_blank" rel="noopener noreferrer">{license}</a>). Hiện chưa có hướng dẫn nét cho mọi chữ Kana.
+      (<a href={licenseUrl} target="_blank" rel="noopener noreferrer">{license}</a>). Hiện chưa có hướng dẫn nét cho mọi chữ Kana.{" "}
+      <Link href="/licenses">Giấy phép dữ liệu nét viết</Link>
     </p>
   );
 }

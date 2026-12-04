@@ -32,7 +32,7 @@ Tài liệu này mô tả **code đã triển khai** trong repository, khác v�
 | JPN-034 | Spotlight onboarding tour (frontend only): dim overlay, anchored popover, Back/Next/Skip/Finish, keyboard, replay from the account menu; implemented and locally tested (PR #67), no browser/visual verification, delegated choices pending PO review | [JPN-034-spotlight-tour.md](JPN-034-spotlight-tour.md) |
 | JPN-040 (frontend) | Lesson completion button and state in the reader, Railway Chapter counts and Lesson marks, Home resume/assessments/count, `/progress` page on real data; IMPLEMENTED and locally tested against mocked responses, not integrated (JPN-040 backend not built); delegated choices pending PO review | [JPN-040-progress-frontend.md](JPN-040-progress-frontend.md), contract [JPN-040-progress-contract.md](JPN-040-progress-contract.md) |
 | JPN-032 (practice frontend) | Practice route `/learn/[pathSlug]/[placementId]/practice` (one question per screen, check with feedback, retry, unsaved end summary) and the reader "Luyện tập" action; IMPLEMENTED and locally tested against mocked responses, not integrated (Practice backend not built); delegated choices pending PO review | [JPN-032-practice-frontend.md](JPN-032-practice-frontend.md), contract: [JPN-032-practice-contract.md](JPN-032-practice-contract.md) |
-| JPN-041 | Home Study Desk frontend presentation (Desktop Light approved 2026-11-06); real-progress states implemented against mocked responses only, not integrated | [JPN-041-home-study-desk.md](JPN-041-home-study-desk.md) |
+| JPN-041 | Home Study Desk frontend presentation; progress integration pending | [JPN-041-home-study-desk.md](JPN-041-home-study-desk.md) |
 
 ## Workflow và mức độ xác nhận
 

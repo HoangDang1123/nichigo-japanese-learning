@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { assessmentApi, toAssessmentError, type AssessmentSummary } from "../../api/assessment";
 import { PASS_PERCENT, assessmentHref, entryCardView, type EntryCardView } from "./assessment-model";
+import { practiceHref } from "../practice/practice-model";
 import { formatDate } from "../progress/progress-model";
 import styles from "./assessment.module.css";
 
@@ -11,7 +12,11 @@ import styles from "./assessment.module.css";
  * Presentational entry card. It mentions lesson completion only when the caller passes `completedAt`, which must come
  * from GET completion (JPN-040). Renders nothing without an Assessment.
  */
-export function AssessmentEntryCard({ view, href, completedAt = null }: { view: EntryCardView; href: string; completedAt?: string | null }) {
+export function AssessmentEntryCard({ view, href, completedAt = null, practiceLink = null }: {
+  view: EntryCardView; href: string; completedAt?: string | null;
+  /** Secondary "Luyện tập" action (JPN-032 Practice). Shown only with an Assessment (practice uses its question bank); never claims a score. */
+  practiceLink?: string | null;
+}) {
   if (view.kind === "none") return null;
   const heading = view.kind === "passed" ? "Đã đạt" : view.kind === "failed" ? view.label : "Bài kiểm tra";
   return <section className={styles.entry} aria-labelledby="assessment-entry-heading">
@@ -20,7 +25,10 @@ export function AssessmentEntryCard({ view, href, completedAt = null }: { view: 
     {view.kind === "failed" && <p className={styles.entryText}>Cần {PASS_PERCENT}% để đạt. Bạn có thể làm lại không giới hạn.</p>}
     {view.kind === "resume" && view.passedBest !== null && <p className={styles.entryText}>Đã đạt trước đó · cao nhất {Math.round(view.passedBest)}%</p>}
     {completedAt !== null && <p className={styles.entryText}><strong>Bài đã hoàn thành</strong>{formatDate(completedAt) && ` · ${formatDate(completedAt)}`}</p>}
-    <Link href={href} className={styles.primaryAction}>{view.kind === "passed" || view.kind === "failed" ? view.action : view.label}</Link>
+    <div className={styles.actions}>
+      <Link href={href} className={styles.primaryAction}>{view.kind === "passed" || view.kind === "failed" ? view.action : view.label}</Link>
+      {practiceLink && <Link href={practiceLink} className={styles.secondaryAction}>Luyện tập</Link>}
+    </div>
   </section>;
 }
 
@@ -56,5 +64,6 @@ export function AssessmentEntry({ lessonSlug, pathSlug, placementId, completedAt
     return <section className={styles.entry} aria-label="Bài kiểm tra"><p className={styles.entryText}>Không tải được trạng thái bài kiểm tra.</p>
       <button type="button" className={styles.secondaryAction} onClick={() => setAttempt((n) => n + 1)}>Thử lại</button></section>;
   }
-  return <AssessmentEntryCard view={entryCardView(load.summary)} href={assessmentHref(pathSlug, placementId)} completedAt={completedAt} />;
+  return <AssessmentEntryCard view={entryCardView(load.summary)} href={assessmentHref(pathSlug, placementId)} completedAt={completedAt}
+    practiceLink={practiceHref(pathSlug, placementId)} />;
 }

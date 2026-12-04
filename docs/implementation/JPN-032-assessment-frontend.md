@@ -1,6 +1,6 @@
 # JPN-032 — Lesson Assessment frontend
 
-**Status: IMPLEMENTED (frontend only), locally tested against mocked responses. NOT integrated with a running backend. Not reviewed by the Product Owner. Not merged.** Product rules: [ADR-016, 020, 021, 029, 030, 031](../02-DECISIONS.md). API contract (single home): [JPN-032 Assessment contract](JPN-032-assessment-contract.md). Assessment is not released before JPN-040 (ADR-030).
+**Status (2026-12-05): MERGED** to `main` via PR #74 (squash `a5bca00`, both CI checks SUCCESS). E2E-verified locally on 2026-12-05 against the real backend (main incl. #73–#76) in a disposable PostgreSQL schema with chapter 1 published only there; Light desktop and Dark mobile checked; screenshots in `H:\Code\Projects\_nichigo-artifacts\screenshots\JPN-032-e2e\`. Not reviewed by the Product Owner, not released. API contract (single home): [JPN-032 Assessment contract](JPN-032-assessment-contract.md).
 
 ## What exists
 

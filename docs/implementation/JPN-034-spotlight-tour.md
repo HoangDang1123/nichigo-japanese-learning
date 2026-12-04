@@ -1,6 +1,6 @@
 # JPN-034 — Spotlight onboarding tour (frontend)
 
-**Status (2026-12-02):** IMPLEMENTED on branch `jpn-034/features/frontend-spotlight-tour`; locally tested only. Not pushed, merged, visually verified in a browser, or released. Product Owner has not reviewed the UI.
+**Status (2026-12-05):** MERGED to `main` via PR #67 (both CI checks SUCCESS); locally tested. Not yet walked through in a browser end to end; the Product Owner has not reviewed the UI. Not released.
 
 Requirement sources: PRD Onboarding bullet and FR-02, ADR-007 (spotlight element tour), design system (theme rules for the tour). This note records the implementation; the decisions marked DELEGATED below are pending PO review.
 

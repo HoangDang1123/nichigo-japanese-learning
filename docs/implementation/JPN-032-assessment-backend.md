@@ -1,6 +1,6 @@
 # JPN-032 BE-1 to BE-3 — Assessment backend
 
-**Status: IMPLEMENTED and LOCALLY VERIFIED for BE-1 only** (branch `jpn-032/features/backend-assessment-content`; not pushed, no PR, no CI evidence, not merged, not released). Product rules are in the approved [Assessment contract](JPN-032-assessment-contract.md) and ADR-015, 020, 024, 029, 030, 031; this note records only what BE-1 built. Attempts, grading, public Assessment endpoints, Practice and learner progress (BE-2/BE-3, JPN-040) are **not implemented**.
+**Status (2026-12-05): BE-1 MERGED** via PR #66, **BE-2** via PR #70, **BE-3** via PR #71 (squash merges, both CI checks SUCCESS on each). E2E-verified locally on 2026-12-05 against the real backend (main incl. #73–#76) in a disposable PostgreSQL schema with chapter 1 published only there; Light desktop and Dark mobile checked; screenshots in `H:\Code\Projects\_nichigo-artifacts\screenshots\JPN-032-e2e\`. Not reviewed by the Product Owner, not released. The sections below record what each part built.
 
 ## Scope delivered
 
@@ -55,7 +55,7 @@ Environment: Java 25 (`JAVA_HOME` repointed because the configured JDK 20 path n
 
 # BE-2 — Assessment attempts
 
-**Status: IMPLEMENTED and LOCALLY VERIFIED for BE-2** (branch `jpn-032/features/backend-assessment-attempts`, uncommitted when written; no PR, no CI evidence, not merged, not released). Contract: [JPN-032 Assessment contract](JPN-032-assessment-contract.md). Grading, `submit` and `AttemptResult` are BE-3 (below); Practice and learner progress (JPN-040) are **not implemented**.
+**BE-2 status: MERGED** via PR #70. Contract: [JPN-032 Assessment contract](JPN-032-assessment-contract.md).
 
 ## Scope delivered
 
@@ -100,7 +100,7 @@ Submit needs: `assessment_attempts` score columns and `status='submitted'` (CHEC
 
 # BE-3 — Grading, submission and results
 
-**Status: IMPLEMENTED and LOCALLY VERIFIED for BE-3** (branch `jpn-032/features/backend-assessment-grading`, created from BE-2 and uncommitted when written; no PR, no CI evidence, not merged, not released). No migration was needed: V12 already held the score columns and `assessment_attempt_answers.correct`. Practice and learner progress (JPN-040) remain **not implemented**; the frontend is not integrated.
+**BE-3 status: MERGED** via PR #71. Contract: [JPN-032 Assessment contract](JPN-032-assessment-contract.md).
 
 ## Scope delivered
 

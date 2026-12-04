@@ -1,6 +1,6 @@
 # JPN-032 Practice — backend
 
-**Status: IMPLEMENTED and LOCALLY VERIFIED** (branch `jpn-032/features/backend-practice`, created from `origin/main` after BE-3 (#71), uncommitted when written; no PR, no CI evidence, not merged, not released). Contract: [Practice contract](JPN-032-practice-contract.md), DELEGATED — PENDING PO REVIEW (ADR-031), with the token details recorded there. The frontend does not use these routes yet.
+**Status (2026-12-05): MERGED** to `main` via PR #73 (squash `20144de`, both CI checks SUCCESS). E2E-verified locally on 2026-12-05 against the real backend (main incl. #73–#76) in a disposable PostgreSQL schema with chapter 1 published only there; Light desktop and Dark mobile checked; screenshots in `H:\Code\Projects\_nichigo-artifacts\screenshots\JPN-032-e2e\`. Not reviewed by the Product Owner, not released. Requires `PRACTICE_TOKEN_SECRET` at deploy. Contract: [Practice contract](JPN-032-practice-contract.md), DELEGATED — PENDING PO REVIEW (ADR-031).
 
 ## Scope delivered
 

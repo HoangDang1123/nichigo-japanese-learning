@@ -29,6 +29,7 @@ Not included: Vocabulary, Grammar, Kanji, Flashcards (JPN-033) or any other Skil
 - **Pending:** real-device (touch) testing; accessibility audit (screen reader, full keyboard pass); browsers other than Chromium/Edge.
 - **Deferred:** audio playback. The sound button is a visible but disabled placeholder with no handler, audio, TTS or API.
 - **Licensing: PENDING — release blocker** (banner above): AnimCJK commercial licensing and the provenance of the Kana outlines are not reviewed and not cleared.
+- **In-app notice and licence copies (JPN-035, branch `jpn-035/features/frontend-licenses`) — IMPLEMENTED, not merged:** static `/licenses` page ("Giấy phép và ghi công") with the LGPL-3.0-or-later statement, the upstream copyright lines quoted from `COPYING.txt` and the SVG header, the modification statement, links to the published data and conversion script, and collapsible LGPL-3.0 / GPL-3.0 texts read at build time from `public/licenses/` (verbatim gnu.org copies). Linked from the sidebar and mobile-menu footer and from the Kana chart attribution. This does **not** clear the blocker: the Arphic provenance question and the PO/legal review remain **PENDING**.
 - **Merged:** frontend source via PR #30 (`26176ca`); this does not complete the integrated Skills feature. **Released:** no.
 
 ## Skills overview
@@ -123,7 +124,7 @@ Tiers:
 Side-by-side keeps fixed row heights, so connectors align exactly: measured 0px error for every connector source and destination, and 0px row-top mismatch between paired charts, at 1440, 1600 and 1920. Chrome sizes are CSS variables (`--pad-x`, `--head-w`, `--conn-w`, `--grid-gap`, `--tile`); the stroke renderer, drawer and attribution are untouched. Mobile (390px) is unchanged.
 
 ## Limitations / next steps
-- **Licensing review PENDING** (above); a site-wide credits/licences page is not built.
+- **Licensing review PENDING** (above). The credits/licences page now exists (`/licenses`, implemented, not merged) but is only the notice; it is not the review.
 - Computed number/arrow placement and the 22 omitted arrows need teacher/owner review; the の stroke-1 number sits inside the loop (clear of the stroke).
 - Stroke-ending annotations are unreviewed and unrendered.
 - Kanji or other AnimCJK folders (Arphic Public License) need their own licence review before any import.

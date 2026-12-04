@@ -64,13 +64,14 @@ public class ContentPublicationService {
         switch(kind){
             case "media"->media(root.id,revision);
             case "item"->item(root.id,revision,pins);
+            case "question"->question(root.id,revision);
             case "lesson"->lesson(root.id,revision,pins);
             case "path"->path(root.id,revision,pins);
             default->throw new IllegalArgumentException("Unsupported kind.");
         }
         String revisionTable=revisionTable(kind),idColumn=revisionId(kind);
         db.update("UPDATE "+revisionTable+" SET sealed_at=now() WHERE "+idColumn+"=? AND revision=?",root.id,revision);
-        String check=switch(kind){case "media"->"media_revision_public";case "item"->"item_revision_public";case "lesson"->"lesson_revision_public";case "path"->"path_revision_public";default->throw new IllegalArgumentException();};
+        String check=switch(kind){case "media"->"media_revision_public";case "item"->"item_revision_public";case "question"->"question_revision_public";case "lesson"->"lesson_revision_public";case "path"->"path_revision_public";default->throw new IllegalArgumentException();};
         if(!Boolean.TRUE.equals(db.queryForObject("SELECT "+check+"(?,?)",Boolean.class,root.id,revision)))
             throw new IllegalStateException("Revision graph is not public eligible.");
         db.update("UPDATE "+table(kind)+" SET published_revision=?,withdrawn_at=NULL WHERE id=? AND edit_version=?",revision,root.id,expectedVersion);
@@ -80,6 +81,9 @@ public class ContentPublicationService {
 
     private void media(UUID id,int rev){
         db.update("INSERT INTO media_asset_revisions(media_id,revision,media_kind,storage_key,checksum_sha256,mime_type,alt_text_vi,transcript_vi,rights_id) SELECT id,?,media_kind,storage_key,checksum_sha256,mime_type,alt_text_vi,transcript_vi,rights_id FROM media_assets WHERE id=?",rev,id);
+    }
+    private void question(UUID id,int rev){
+        db.update("INSERT INTO question_revisions(question_id,revision,kind,payload,rights_id) SELECT id,?,kind,payload,rights_id FROM questions WHERE id=?",rev,id);
     }
     private void item(UUID id,int rev,Map<String,Integer> pins){
         db.update("INSERT INTO content_item_revisions(item_id,revision,kind,display_text_ja,display_text_vi,payload,jlpt_level_code,communication_level_code,rights_id) SELECT id,?,kind,display_text_ja,display_text_vi,payload,jlpt_level_code,communication_level_code,rights_id FROM content_items WHERE id=?",rev,id);
@@ -120,6 +124,19 @@ public class ContentPublicationService {
             db.update("INSERT INTO lesson_revision_items(lesson_id,lesson_revision,section_id,position,item_id,item_revision) VALUES (?,?,?,?,?,?)",id,rev,row.get("section_id"),row.get("position"),itemId,pin);
         }
         db.update("INSERT INTO lesson_revision_prerequisites(lesson_id,lesson_revision,prerequisite_lesson_id) SELECT lesson_id,?,prerequisite_lesson_id FROM lesson_prerequisites WHERE lesson_id=?",rev,id);
+        // Assessment bank: every pinned Question must be an exact, sealed, Rights-eligible revision (so it was published, hence language-reviewed).
+        List<Map<String,Object>> bank=db.queryForList("SELECT aq.position,aq.question_id,q.stable_key FROM lesson_assessment_questions aq JOIN questions q ON q.id=aq.question_id WHERE aq.lesson_id=? ORDER BY aq.position",id);
+        if(!bank.isEmpty()){
+            db.update("INSERT INTO lesson_revision_assessments(lesson_id,lesson_revision,size,pass_percent) SELECT lesson_id,?,size,pass_percent FROM lesson_assessments WHERE lesson_id=?",rev,id);
+            for(Map<String,Object> row:bank){
+                UUID questionId=(UUID)row.get("question_id"); int pin=pins.get("question:"+row.get("stable_key"));
+                Integer published=db.queryForObject("SELECT published_revision FROM questions WHERE id=?",Integer.class,questionId);
+                if(published==null || published<pin || !eligible("question_revision_public",questionId,pin))
+                    throw new IllegalStateException("Selected Question revision is not published, reviewed and eligible: "+row.get("stable_key"));
+                db.update("INSERT INTO lesson_revision_assessment_questions(lesson_id,lesson_revision,position,question_id,question_revision) VALUES (?,?,?,?,?)",id,rev,row.get("position"),questionId,pin);
+            }
+        } else if(db.queryForObject("SELECT count(*) FROM lesson_assessments WHERE lesson_id=?",Integer.class,id)>0)
+            throw new IllegalStateException("Lesson assessment needs at least one question.");
     }
     private void path(UUID id,int rev,Map<String,Integer> pins){
         db.update("INSERT INTO path_revisions(path_id,revision,title_vi,description_vi,rights_id) SELECT id,?,title_vi,description_vi,rights_id FROM learning_paths WHERE id=?",rev,id);
@@ -136,14 +153,14 @@ public class ContentPublicationService {
     private boolean eligible(String function,UUID id,int revision){return Boolean.TRUE.equals(db.queryForObject("SELECT "+function+"(?,?)",Boolean.class,id,revision));}
     private Map<String,Integer> required(String kind,UUID id){
         String sql=switch(kind){
-            case "media"->null;
+            case "media","question"->null;
             case "item"->"SELECT m.stable_key FROM content_item_media im JOIN media_assets m ON m.id=im.media_id WHERE im.item_id=? UNION SELECT 'item:' || t.stable_key FROM content_item_edges e JOIN content_items t ON t.id=e.target_item_id WHERE e.source_item_id=?";
-            case "lesson"->"SELECT DISTINCT i.stable_key FROM lesson_items li JOIN lesson_sections s ON s.id=li.section_id JOIN content_items i ON i.id=li.item_id WHERE s.lesson_id=?";
+            case "lesson"->"SELECT DISTINCT i.stable_key FROM lesson_items li JOIN lesson_sections s ON s.id=li.section_id JOIN content_items i ON i.id=li.item_id WHERE s.lesson_id=? UNION SELECT 'question:' || q.stable_key FROM lesson_assessment_questions aq JOIN questions q ON q.id=aq.question_id WHERE aq.lesson_id=?";
             case "path"->"SELECT DISTINCT l.stable_key FROM chapter_lessons cl JOIN stage_chapters c ON c.id=cl.chapter_id JOIN path_stages s ON s.id=c.stage_id JOIN lessons l ON l.id=cl.lesson_id WHERE s.path_id=?";
             default->throw new IllegalArgumentException("Unknown content kind.");
         };
         Map<String,Integer> result=new LinkedHashMap<>();
-        if(sql!=null) for(String key:db.query(sql,(rs,row)->rs.getString(1),kind.equals("item") ? new Object[]{id,id} : new Object[]{id})) result.put(key,null);
+        if(sql!=null) for(String key:db.query(sql,(rs,row)->rs.getString(1),kind.equals("item") || kind.equals("lesson") ? new Object[]{id,id} : new Object[]{id})) result.put(key,null);
         return result;
     }
     private record Root(UUID id,long version,Integer current,UUID rights,boolean reviewed,boolean withdrawn){}
@@ -154,7 +171,7 @@ public class ContentPublicationService {
         Map<String,Object> row=rows.getFirst();
         return new Root((UUID)row.get("id"),((Number)row.get("edit_version")).longValue(),(Integer)row.get("published_revision"),(UUID)row.get("rights_id"),"reviewed".equals(row.get("editorial_status")),row.get("withdrawn_at")!=null);
     }
-    private static String table(String kind){return switch(kind){case "media"->"media_assets";case "item"->"content_items";case "lesson"->"lessons";case "path"->"learning_paths";default->throw new IllegalArgumentException("Unknown kind.");};}
-    private static String revisionTable(String kind){return switch(kind){case "media"->"media_asset_revisions";case "item"->"content_item_revisions";case "lesson"->"lesson_revisions";case "path"->"path_revisions";default->throw new IllegalArgumentException();};}
-    private static String revisionId(String kind){return switch(kind){case "media"->"media_id";case "item"->"item_id";case "lesson"->"lesson_id";case "path"->"path_id";default->throw new IllegalArgumentException();};}
+    private static String table(String kind){return switch(kind){case "media"->"media_assets";case "item"->"content_items";case "question"->"questions";case "lesson"->"lessons";case "path"->"learning_paths";default->throw new IllegalArgumentException("Unknown kind.");};}
+    private static String revisionTable(String kind){return switch(kind){case "media"->"media_asset_revisions";case "item"->"content_item_revisions";case "question"->"question_revisions";case "lesson"->"lesson_revisions";case "path"->"path_revisions";default->throw new IllegalArgumentException();};}
+    private static String revisionId(String kind){return switch(kind){case "media"->"media_id";case "item"->"item_id";case "question"->"question_id";case "lesson"->"lesson_id";case "path"->"path_id";default->throw new IllegalArgumentException();};}
 }

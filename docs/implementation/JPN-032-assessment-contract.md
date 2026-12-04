@@ -1,6 +1,6 @@
 # JPN-032 — Lesson Assessment contract (MVP)
 
-**Status: APPROVED CONTRACT (Product Owner, 2026-11-29). NOT IMPLEMENTED.** This is the single home for the Assessment API, content and lifecycle contract. Product rules come from [ADR-016, ADR-020, ADR-021, ADR-025, ADR-029 and ADR-030](../02-DECISIONS.md); this note does not change them. Practice (immediate-feedback exercises without a score) is approved by ADR-020 but is delivered after Assessment in a separate contract (ADR-029).
+**Status: APPROVED CONTRACT (Product Owner, 2026-11-29). Content model (BE-1, merged) and attempts (BE-2: start/resume, read, autosave, restart, summary, expiry, Rights stop; implemented on a feature branch) are described in [JPN-032-assessment-backend.md](JPN-032-assessment-backend.md); grading, `submit`, `AttemptResult` and summary history (BE-3) are implemented on a feature branch; Practice and the frontend are NOT implemented.** This is the single home for the Assessment API, content and lifecycle contract. Product rules come from [ADR-016, ADR-020, ADR-021, ADR-025, ADR-029 and ADR-030](../02-DECISIONS.md); this note does not change them. Practice (immediate-feedback exercises without a score) is approved by ADR-020 but is delivered after Assessment in a separate contract (ADR-029).
 
 ## Scope
 
@@ -45,9 +45,9 @@ Actor = an authenticated User, or a Guest whose stable Lesson unlock exists (JPN
 
 **DTOs**
 - `AttemptView = { attemptId, lessonSlug, status: "in_progress", version, startedAt, expiresAt, questions: [PublicQuestion], answers: { questionId: Answer } }`.
-- `PublicQuestion = { questionId, revision, kind, position, promptVi, promptJa?, options?/pairsLeft?/pairsRight?/segments?/textJa? }` — shuffled where relevant, no keys or explanations.
+- `PublicQuestion = { questionId, revision, kind, position, promptVi, promptJa?, options?/pairsLeft?/pairsRight?/segments?/textJa? }` — shuffled where relevant, no keys or explanations. `options`, `pairsLeft`, `pairsRight` and `segments` are arrays of `{ key, text }` with opaque per-attempt keys; `fill_blank` carries `textJa` and, for the choice variant only, `options` (clarifications a and e below).
 - `Answer` per kind: `single_choice {optionKey}`, `matching_pairs {pairs: [{leftKey, rightKey}]}`, `fill_blank {text}` or `{optionKey}`, `ordering {order: [segmentKey]}`, `typed_answer {text}`.
-- `AttemptResult = { attemptId, status: "submitted", submittedAt, scorePercent, correctCount, total, passed, questions: [{ questionId, correct, yourAnswer, correctAnswer, explanationVi? }] }`.
+- `AttemptResult = { attemptId, status: "submitted", submittedAt, scorePercent, correctCount, total, passed, questions: [{ ...every PublicQuestion field, correct, yourAnswer, correctAnswer, explanationVi }] }` (BE-3; clarification c below).
 - `ResultSummary = { attemptId, scorePercent, passed, submittedAt }`.
 
 ## Attempt lifecycle
@@ -65,6 +65,25 @@ Actor = an authenticated User, or a Guest whose stable Lesson unlock exists (JPN
 - On `409 attempt_version_conflict`, replace local state with the server's `AttemptView` and tell the learner "Bài đã được cập nhật ở nơi khác".
 - Submit is allowed only when every answer is saved on the server.
 - After submission show score, pass/fail, and per-question correct answer and explanation.
+
+## Clarifications delegated under ADR-031 (BE-2) — DELEGATED, PENDING PO REVIEW
+
+These refine the approved text without changing a product rule. They are implemented in BE-2 and not approved until the Product Owner accepts them.
+
+- **a. Question shapes and opaque keys.** `options`, `segments`, `pairsLeft` and `pairsRight` are arrays of `{ key, text }`. Every `key` a client sees or sends is generated per attempt at start (format `k` plus 8 hex digits) and never equals an authored key; the mapping to authored keys is stored on the attempt (`assessment_attempt_questions.layout`). Matching Pairs uses independent opaque keys for the two sides; its Answer is `{ pairs: [{ leftKey, rightKey }] }` over those keys. `fill_blank` carries `textJa` and, for the choice variant, `options`; no `options` means the text variant (`{ text }`). Ordering and choice questions use opaque keys as well, so authored key names cannot reveal the answer.
+- **b. Version conflict body.** `409 attempt_version_conflict` returns `{ "code": "attempt_version_conflict", "message": "...", "attempt": AttemptView }` (also for `restart` and, in BE-3, `submit`).
+- **c. Result shape (BE-3).** `AttemptResult.questions[]` repeats every PublicQuestion field plus `correct`, `yourAnswer`, `correctAnswer` (same shape as Answer, in the attempt's opaque keys) and `explanationVi`, so the result screen can render prompts and option text on any device. BE-2 only prepares the storage (`assessment_attempts` score columns, `assessment_attempt_answers.correct`).
+- **d. Expiry.** `expiresAt` is 7 days after the last accepted save, or after `startedAt` when nothing was saved (ADR-029/030). It is enforced lazily on every access (`410 attempt_expired`, status written as `expired`) and by a scheduled sweep that marks stale attempts expired.
+- **e. Attempt-scoped `questionId`.** `questionId` identifies a slot in the attempt (not the canonical Question), because the same Question can be drawn twice when the bank is smaller than `size`. The canonical Question id and key are never returned. `revision` is the pinned Question revision.
+- **f. Answers are complete.** A saved answer must be complete for its kind (every segment ordered, every pair matched, a non-blank text of at most 200 characters without control characters); `PUT answers` with an empty `answers` object is `400 invalid_request`; one invalid answer rejects the whole batch with `400 invalid_answer` and writes nothing.
+- **g. Stop and restart rules.** A `stopped` attempt (Rights or publication loss of the Lesson revision or of a Question the attempt drew) answers `409 assessment_unavailable` on read and write; a Question that is in the bank but was not drawn does not stop the attempt, but it makes new attempts unavailable (`404 content_not_found`). `restart` on a non-`in_progress` attempt follows the same status rules as `PUT` (`409 attempt_not_in_progress`, `409 assessment_unavailable`, `410 attempt_expired`) and a stale `version` returns `409 attempt_version_conflict`. `GET` of an `abandoned` attempt is `409 attempt_not_in_progress`; of a `submitted` attempt it will return the `AttemptResult` in BE-3. `summary` returns `hasAssessment: false` when the current published Lesson revision has no available assessment.
+
+## Clarifications delegated under ADR-031 (BE-3) — DELEGATED, PENDING PO REVIEW
+
+- **h. Scoring and pass.** `scorePercent` is `floor(correctCount * 100 / total)`, so a score of 80 or more is exactly "at least 80% correct". Typed and text fill-in answers are compared after the normalization above against the authored `acceptedAnswers` only; half-width kana therefore equals full-width kana (NFKC), while hiragana, katakana, Kanji and romaji stay different. `correctAnswer` for text questions is `{ text: acceptedAnswers[0] }`.
+- **i. Submit.** `POST .../submit` checks, in order: ownership (`404`), already submitted (returns the stored result whatever `version` is sent), status rules (`410`, `409 assessment_unavailable`, `409 attempt_not_in_progress`), `version` (`400` if missing, `409` conflict), completeness (`422 attempt_incomplete` unless every drawn question has a saved answer). Rights are rechecked at submission; a loss writes `stopped` and records no score. A passing submission calls the in-transaction `AssessmentPassListener` hook for JPN-040 (none registered yet).
+- **j. Result visibility.** `GET` of a submitted attempt and a repeated `submit` return the `AttemptResult` only while the Lesson revision and the drawn Question revisions are still eligible; after Rights or publication loss they return `409 assessment_unavailable` and the scores stay available through `summary`.
+- **k. Summary history.** `passed` is true once any submission passed and never reverts; `best` is the highest score (earliest submission on a tie) and `latest` the most recent submission; both are returned even when the assessment is currently unavailable (`hasAssessment: false`).
 
 ## Not in this contract
 

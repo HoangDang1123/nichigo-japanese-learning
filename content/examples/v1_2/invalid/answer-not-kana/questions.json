@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.2",
+  "questions": [
+    {
+      "key": "q-choice-a",
+      "kind": "single_choice",
+      "rightsKey": "original-sample",
+      "payload": {
+        "promptVi": "Chữ nào đọc là \"a\"?",
+        "explanationVi": "Chữ あ đọc là \"a\"; chữ い đọc là \"i\".",
+        "itemRefs": ["kana-a"],
+        "options": [
+          {"key": "a", "text": "あ"},
+          {"key": "b", "text": "い"},
+          {"key": "c", "text": "う"}
+        ],
+        "correctOptionKey": "a"
+      }
+    },
+    {
+      "key": "q-match-kana",
+      "kind": "matching_pairs",
+      "rightsKey": "original-sample",
+      "payload": {
+        "promptVi": "Nối mỗi chữ hiragana với cách đọc của nó.",
+        "explanationVi": "あ đọc là \"a\", い đọc là \"i\", う đọc là \"u\".",
+        "itemRefs": ["kana-a", "kana-i"],
+        "pairs": [
+          {"key": "p1", "left": "あ", "right": "a"},
+          {"key": "p2", "left": "い", "right": "i"},
+          {"key": "p3", "left": "う", "right": "u"}
+        ]
+      }
+    },
+    {
+      "key": "q-fill-text",
+      "kind": "fill_blank",
+      "rightsKey": "original-sample",
+      "payload": {
+        "promptVi": "Điền chữ còn thiếu để được từ あい (tình yêu).",
+        "explanationVi": "Từ あい gồm hai chữ あ và い.",
+        "textJa": "あ［＿］",
+        "acceptedAnswers": ["い"]
+      }
+    },
+    {
+      "key": "q-fill-choice",
+      "kind": "fill_blank",
+      "rightsKey": "original-sample",
+      "payload": {
+        "promptVi": "Chọn chữ điền vào chỗ trống để được từ いえ (ngôi nhà).",
+        "explanationVi": "Từ いえ bắt đầu bằng chữ い.",
+        "textJa": "［＿］え",
+        "options": [
+          {"key": "a", "text": "い"},
+          {"key": "b", "text": "う"}
+        ],
+        "correctOptionKey": "a"
+      }
+    },
+    {
+      "key": "q-order-kana",
+      "kind": "ordering",
+      "rightsKey": "original-sample",
+      "payload": {
+        "promptVi": "Sắp xếp các chữ theo thứ tự trong bảng hiragana.",
+        "explanationVi": "Thứ tự trong bảng hiragana là あ, い, う.",
+        "segments": [
+          {"key": "s1", "text": "あ"},
+          {"key": "s2", "text": "い"},
+          {"key": "s3", "text": "う"}
+        ]
+      }
+    },
+    {
+      "key": "q-typed-ai",
+      "kind": "typed_answer",
+      "rightsKey": "original-sample",
+      "payload": {
+        "promptVi": "Gõ cách đọc của chữ 愛 (tình yêu) bằng hiragana.",
+        "explanationVi": "愛 đọc là あい.",
+        "acceptedAnswers": ["愛"]
+      }
+    }
+  ]
+}

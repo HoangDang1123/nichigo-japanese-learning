@@ -15,7 +15,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class PublicContentController {
     private final PublicContentService content;
 
-    public PublicContentController(PublicContentService content) { this.content = content; }
+    private final com.nichigo.api.progress.ProgressService progress;
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(PublicContentController.class);
+
+    public PublicContentController(PublicContentService content, com.nichigo.api.progress.ProgressService progress) {
+        this.content = content;
+        this.progress = progress;
+    }
+
+    /** Last-opened tracking must never break a Lesson read. */
+    private PublicContentDtos.Lesson opened(PublicContentDtos.Lesson lesson, HttpServletRequest request) {
+        try { progress.recordOpened(lesson.id(), request); }
+        catch (RuntimeException ex) { LOG.warn("Could not record last opened Lesson: {}", ex.toString()); }
+        return lesson;
+    }
 
     @GetMapping("/learning-paths")
     public ResponseEntity<PublicContentDtos.PathList> paths(@RequestParam(defaultValue = "20") int limit,
@@ -32,12 +45,12 @@ public class PublicContentController {
     public ResponseEntity<PublicContentDtos.Lesson> lessonAtPlacement(@PathVariable String pathSlug,
             @PathVariable String placementId, HttpServletRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(content.lessonAtPlacement(pathSlug, placementId, request));
+                .body(opened(content.lessonAtPlacement(pathSlug, placementId, request), request));
     }
 
     @GetMapping("/lessons/{slug}")
     public ResponseEntity<PublicContentDtos.Lesson> lesson(@PathVariable String slug, HttpServletRequest request) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(content.lesson(slug, request));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(opened(content.lesson(slug, request), request));
     }
 
     @GetMapping("/skills/{type}/items")

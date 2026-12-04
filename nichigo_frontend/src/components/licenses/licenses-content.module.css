@@ -1,0 +1,15 @@
+.page { display: flex; width: 100%; min-width: 0; max-width: 56rem; flex-direction: column; gap: var(--space-6); padding-block: 0 var(--space-12); color: var(--color-text); line-height: 1.7; }
+.title { margin: 0; font-size: var(--font-size-2xl); font-weight: var(--font-weight-semibold); }
+.section { display: flex; min-width: 0; flex-direction: column; gap: var(--space-3); padding: var(--space-5); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); }
+.section p { margin: 0; overflow-wrap: anywhere; }
+.heading { margin: 0; font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
+.subheading { margin: var(--space-2) 0 0; font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); }
+.notice { margin: 0; padding: var(--space-3) var(--space-4); border-left: 3px solid var(--color-primary); border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-text-muted); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.list { margin: 0; padding-left: var(--space-5); }
+.section a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 2px; }
+.section a:focus-visible, .details summary:focus-visible, .text:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.section code { font-family: var(--font-mono); font-size: 0.92em; overflow-wrap: anywhere; }
+.details { border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-4); }
+.details summary { cursor: pointer; font-weight: var(--font-weight-medium); padding-block: var(--space-2); }
+.text { max-height: 32rem; margin: var(--space-2) 0 0; padding: var(--space-3); overflow: auto; border-top: var(--border-width) solid var(--color-border); font-family: var(--font-mono); font-size: var(--font-size-xs); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-text); }
+@media (max-width: 40rem) { .section { padding: var(--space-4); } }

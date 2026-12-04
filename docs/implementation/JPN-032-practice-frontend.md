@@ -1,6 +1,6 @@
 # JPN-032 — Practice frontend
 
-**Status: IMPLEMENTED (frontend only), locally tested against mocked responses. NOT integrated: the Practice backend is not built yet. Not reviewed by the Product Owner. Not merged.** Rules: [ADR-020, 029, 031](../02-DECISIONS.md). API contract (single home, delegated and pending PO review): [JPN-032 Practice contract](JPN-032-practice-contract.md). Question and Answer shapes: [Assessment contract](JPN-032-assessment-contract.md). Branch is stacked on the Progress and Assessment frontend branches.
+**Status (2026-12-05): MERGED** to `main` via PR #76 (squash `bd216ab`, both CI checks SUCCESS). E2E-verified locally on 2026-12-05 against the real backend (main incl. #73–#76) in a disposable PostgreSQL schema with chapter 1 published only there; Light desktop and Dark mobile checked; screenshots in `H:\Code\Projects\_nichigo-artifacts\screenshots\JPN-032-e2e\`. Not reviewed by the Product Owner, not released. API contract (DELEGATED — PENDING PO REVIEW): [JPN-032 Practice contract](JPN-032-practice-contract.md).
 
 ## What exists
 

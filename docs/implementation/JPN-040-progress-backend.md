@@ -1,6 +1,6 @@
 # JPN-040 backend — Lesson completion and progress
 
-**Status: IMPLEMENTED and LOCALLY VERIFIED for the backend** (branch `jpn-040/features/backend-progress`, created from the JPN-032 BE-3 branch, uncommitted when written; no PR, no CI evidence, not merged, not released). The contract is [DELEGATED — PENDING PO REVIEW](JPN-040-progress-contract.md) (ADR-031); product rules come from ADR-016, 018, 027, 029 and 030. The frontend does not use these endpoints yet. Item mastery, review scheduling, Guest-to-account claim (JPN-012) and Practice are **not implemented**.
+**Status (2026-12-05): MERGED** to `main` via PR #72 (squash `2ae387c`, both CI checks SUCCESS); the frontend consumes it since PR #75. E2E-verified locally on 2026-12-05 against the real backend (main incl. #73–#76) in a disposable PostgreSQL schema with chapter 1 published only there; Light desktop and Dark mobile checked; screenshots in `H:\Code\Projects\_nichigo-artifacts\screenshots\JPN-032-e2e\`. Not reviewed by the Product Owner, not released. The contract is [DELEGATED — PENDING PO REVIEW](JPN-040-progress-contract.md) (ADR-031).
 
 ## Scope delivered
 

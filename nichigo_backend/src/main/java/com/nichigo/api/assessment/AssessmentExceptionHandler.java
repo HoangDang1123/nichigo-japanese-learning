@@ -7,7 +7,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = AssessmentController.class)
+@RestControllerAdvice(assignableTypes = {AssessmentController.class, PracticeController.class})
 public class AssessmentExceptionHandler {
     @ExceptionHandler(AssessmentException.class)
     ResponseEntity<Object> assessment(AssessmentException exception) {

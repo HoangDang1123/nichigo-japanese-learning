@@ -31,6 +31,9 @@ server:
 # Guest credential is independent of the 30-minute Auth/CSRF SESSION.
 # Configure Secure and SameSite for the actual HTTPS/frontend topology.
 nichigo:
+  assessment:
+    # HMAC secret for stateless Practice question tokens; empty = random per process (tokens reset on restart).
+    practice-secret: ${PRACTICE_TOKEN_SECRET:}
   stroke:
     storage-root: ${STROKE_STORAGE_ROOT:}
   guest:

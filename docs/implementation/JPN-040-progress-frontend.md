@@ -1,6 +1,6 @@
 # JPN-040 — Lesson completion and progress frontend
 
-**Status: IMPLEMENTED (frontend only), locally tested against mocked responses. NOT integrated with a running backend (the JPN-040 backend is not built). Not reviewed by the Product Owner. Not merged.** Product rules: [ADR-016, 026, 027, 029, 030, 031](../02-DECISIONS.md). API contract (single home, itself DELEGATED — PENDING PO REVIEW): [JPN-040 progress contract](JPN-040-progress-contract.md). Home presentation: [JPN-041](JPN-041-home-study-desk.md).
+**Status (2026-12-05): MERGED** to `main` via PR #75 (squash `4b46190`, both CI checks SUCCESS). E2E-verified locally on 2026-12-05 against the real backend (main incl. #73–#76) in a disposable PostgreSQL schema with chapter 1 published only there; Light desktop and Dark mobile checked; screenshots in `H:\Code\Projects\_nichigo-artifacts\screenshots\JPN-032-e2e\`. Not reviewed by the Product Owner, not released. API contract (DELEGATED — PENDING PO REVIEW): [JPN-040 progress contract](JPN-040-progress-contract.md).
 
 ## What exists
 

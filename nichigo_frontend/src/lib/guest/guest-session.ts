@@ -111,6 +111,12 @@ export function createGuestSession(api: GuestSessionApi, options: GuestSessionOp
       if (snapshot.identity === "present" || snapshot.identity === "unknown") publish({ identity: "none" });
     },
 
+    /** Register claimed the Guest: the server cleared the cookie, so drop every cached Guest fact and make no Guest call. */
+    markClaimed() {
+      if (snapshot.identity !== "disabled") publish({ identity: "none", summary: null });
+      lastActivityAt = null;
+    },
+
     setSummary(summary: GuestSummary | null) { publish({ summary }); },
 
     /** Retention signal for an active content view. Silent on failure; never for users or without a Guest. */

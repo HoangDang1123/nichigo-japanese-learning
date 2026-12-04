@@ -52,3 +52,10 @@ New tests cover: step content/order, filtering with missing targets and signed-i
 - Tab can still move focus to the page behind the popover (by design, to avoid a trap); the click shield blocks pointer interaction only.
 - Guest quota step is effectively skipped (see above).
 - Tour copy has not had language review.
+
+## Fixed 2026-12-05
+
+- **Bug:** when the tour auto-started on Home the popover stayed hidden (no highlight) while the transparent backdrop blocked the whole page until a resize/scroll.
+- **Cause:** `sessionRef` was synced in a passive `useEffect`, but the per-step `useLayoutEffect` calls `measure()` first (layout effects run before passive ones), so `measure()` read a null (first step) or previous-step session and returned early.
+- **Fix:** `sessionRef` is now synced in a `useLayoutEffect` declared before the measuring layout effect; the step effect also schedules one `requestAnimationFrame(measure)` so the backdrop is never left without a layout. No behaviour change otherwise.
+- **Tests:** regression test in `spotlight-tour.test.tsx` asserts the sync is a layout effect declared before the measuring effect (source-order check, as the Node runner has no DOM) and that the follow-up measure exists. Real-browser behaviour was verified by the orchestrator on the production build report; re-verify after merge.

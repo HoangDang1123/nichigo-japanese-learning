@@ -3,12 +3,15 @@ package com.nichigo.api.auth;
 import com.nichigo.api.auth.dto.CsrfResponse;
 import com.nichigo.api.auth.dto.LoginRequest;
 import com.nichigo.api.auth.dto.RegisterRequest;
+import com.nichigo.api.auth.dto.RegisterResponse;
 import com.nichigo.api.auth.dto.UserResponse;
-import com.nichigo.api.auth.user.AuthUser;
+import com.nichigo.api.guest.GuestCookies;
+import com.nichigo.api.guest.GuestService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -33,17 +36,25 @@ import java.nio.charset.StandardCharsets;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     private final AuthService authService;
+    private final RegistrationService registrationService;
+    private final GuestService guestService;
+    private final GuestCookies guestCookies;
     private final AuthenticationManager authenticationManager;
     private final HttpSessionSecurityContextRepository securityContextRepository;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final CsrfTokenRepository csrfTokenRepository;
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-    public AuthController(AuthService authService, AuthenticationManager authenticationManager,
+    public AuthController(AuthService authService, RegistrationService registrationService,
+                          GuestService guestService, GuestCookies guestCookies,
+                          AuthenticationManager authenticationManager,
                           HttpSessionSecurityContextRepository securityContextRepository,
                           SessionAuthenticationStrategy sessionAuthenticationStrategy,
                           CsrfTokenRepository csrfTokenRepository) {
         this.authService = authService;
+        this.registrationService = registrationService;
+        this.guestService = guestService;
+        this.guestCookies = guestCookies;
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
@@ -56,9 +67,15 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
-        AuthUser user = authService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
+    public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request,
+                                                     HttpServletRequest servletRequest) {
+        String guestToken = guestService.token(servletRequest);
+        RegistrationService.Registration registration = registrationService.register(request, guestToken);
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.CREATED);
+        // JPN-012: after a successful sign-up the Guest credential is never useful again (claimed, or
+        // invalid/expired), so the browser drops it in the same response.
+        if (guestToken != null) response.header(HttpHeaders.SET_COOKIE, guestCookies.clear());
+        return response.body(RegisterResponse.from(registration.user(), registration.claimedGuestData()));
     }
 
     @PostMapping("/login")

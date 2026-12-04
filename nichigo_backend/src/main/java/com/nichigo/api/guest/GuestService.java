@@ -80,7 +80,8 @@ public class GuestService {
     public Identity requireGuest(HttpServletRequest request) {
         String token = token(request);
         if (token == null || token.isBlank()) throw invalidIdentity();
-        var rows = jdbc.query("SELECT id, created_at, last_active_at FROM guest_identities WHERE credential_hash = ?",
+        var rows = jdbc.query("SELECT id, created_at, last_active_at FROM guest_identities "
+                        + "WHERE credential_hash = ? AND claimed_at IS NULL",
                 (rs, n) -> new Identity(rs.getObject(1, UUID.class),
                         rs.getTimestamp(2).toInstant(),
                         rs.getTimestamp(3) == null ? null : rs.getTimestamp(3).toInstant()), hash(token));
@@ -120,8 +121,13 @@ public class GuestService {
     }
 
     public void lock(Actor actor) {
-        String table = actor.guest() ? "guest_identities" : "users";
-        jdbc.queryForObject("SELECT id FROM " + table + " WHERE id = ? FOR UPDATE", UUID.class, actor.id());
+        if (!actor.guest()) {
+            jdbc.queryForObject("SELECT id FROM users WHERE id = ? FOR UPDATE", UUID.class, actor.id());
+            return;
+        }
+        // JPN-012: a Guest claimed while this request waited for the lock is no longer a valid actor.
+        if (jdbc.query("SELECT id FROM guest_identities WHERE id = ? AND claimed_at IS NULL FOR UPDATE",
+                (rs, n) -> rs.getObject(1, UUID.class), actor.id()).isEmpty()) throw invalidIdentity();
     }
 
     public Quota quota(UUID guestId) {
@@ -136,16 +142,19 @@ public class GuestService {
 
     public Instant now() { return clock.instant(); }
 
-    /** Expiration uses the same conservative cutoff as credential validation. */
+    /**
+     * Expiration uses the same conservative cutoff as credential validation. Claimed Guest shells (JPN-012)
+     * belong to their account and are removed with it, not by Guest retention.
+     */
     @Transactional
     @Scheduled(initialDelayString = "${nichigo.guest.cleanup.initial-delay-ms:3600000}",
             fixedDelayString = "${nichigo.guest.cleanup.interval-ms:3600000}")
     public void cleanupExpired() {
-        jdbc.update("DELETE FROM guest_identities WHERE COALESCE(last_active_at, created_at) <= ?",
+        jdbc.update("DELETE FROM guest_identities WHERE claimed_at IS NULL AND COALESCE(last_active_at, created_at) <= ?",
                 java.sql.Timestamp.from(clock.instant().minus(RETENTION)));
     }
 
-    private static String hash(String token) {
+    static String hash(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

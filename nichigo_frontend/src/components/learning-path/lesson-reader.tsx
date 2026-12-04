@@ -9,6 +9,7 @@ import { useGuest } from "@/lib/guest/use-guest";
 import { EmptyState } from "../states/empty-state";
 import { ErrorState } from "../states/error-state";
 import { START_LABEL, loadAccess, readerHref, type LessonAccessView } from "./learning-path-data";
+import { AssessmentEntry } from "../assessment/assessment-entry";
 import { LessonItem } from "./lesson-item";
 import { LOCKED_MESSAGE, READER_LOADING, loadReader, type LessonNav, type ReaderState } from "./lesson-reader-data";
 import { LessonReaderSkeleton } from "./lesson-reader-skeleton";
@@ -106,6 +107,7 @@ export function LessonArticle({ lesson, nav, pathSlug, nextUnlocked, nextLoading
         </ul>
       </section>)}
       {sections.length === 0 && <p className={styles.summary}>Bài học này chưa có nội dung được xuất bản.</p>}
+      <AssessmentEntry lessonSlug={lesson.slug} pathSlug={pathSlug} placementId={nav.lesson.placementId} />
       <nav className={styles.footer} aria-label="Điều hướng bài học">
         {nav.prev && <Link className={styles.navLink} href={readerHref(pathSlug, nav.prev.placementId)}><ArrowLeft size={16} aria-hidden="true" />Bài trước: {nav.prev.title}</Link>}
         {nav.next && (nextUnlocked

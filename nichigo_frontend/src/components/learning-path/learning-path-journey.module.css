@@ -78,3 +78,4 @@
 .actionLink:focus-visible, .actionButton:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 @media (max-width: 600px) { .lessonRow { grid-template-columns: auto minmax(0, 1fr); } .lessonAction { grid-column: 1 / -1; justify-content: stretch; } .actionLink, .actionButton { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .stationNode { transition: none; } }
+.stationProgress { max-width: 100%; color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: var(--line-height-normal); text-align: center; }

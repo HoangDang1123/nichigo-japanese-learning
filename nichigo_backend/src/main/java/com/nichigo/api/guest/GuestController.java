@@ -2,11 +2,9 @@ package com.nichigo.api.guest;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,18 +18,11 @@ import java.time.Instant;
 @RequestMapping("/api/v1/guest")
 public class GuestController {
     private final GuestService guest;
-    private final boolean secure;
-    private final String sameSite;
-    private final String domain;
+    private final GuestCookies cookies;
 
-    public GuestController(GuestService guest,
-            @Value("${nichigo.guest.cookie.secure:${server.servlet.session.cookie.secure:false}}") boolean secure,
-            @Value("${nichigo.guest.cookie.same-site:${server.servlet.session.cookie.same-site:Lax}}") String sameSite,
-            @Value("${nichigo.guest.cookie.domain:}") String domain) {
+    public GuestController(GuestService guest, GuestCookies cookies) {
         this.guest = guest;
-        this.secure = secure;
-        this.sameSite = sameSite;
-        this.domain = domain;
+        this.cookies = cookies;
     }
 
     public record Session(String actorType, boolean restored) {}
@@ -88,11 +79,5 @@ public class GuestController {
                 .body(guest.quota(guest.requireGuest(request).id()));
     }
 
-    private String cookie(String token, Duration age) {
-        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(GuestService.COOKIE, token)
-                .httpOnly(true).secure(secure).sameSite(sameSite).path("/api/v1")
-                .maxAge(age.isNegative() ? Duration.ZERO : age);
-        if (!domain.isBlank()) builder.domain(domain);
-        return builder.build().toString();
-    }
+    private String cookie(String token, Duration age) { return cookies.cookie(token, age); }
 }

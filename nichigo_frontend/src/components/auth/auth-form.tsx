@@ -8,6 +8,7 @@ import { login, register } from "@/store/slices/auth-slice";
 import { ArrowLeft, Check, Eye, EyeOff } from "lucide-react";
 import { authErrorMessage } from "@/api/auth";
 import { safePostLoginPath, validateAuthFields } from "@/lib/auth/auth-validation";
+import { guestClaimMessage } from "@/lib/guest/guest-claim";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [error, setError] = React.useState("");
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [registered, setRegistered] = React.useState(false);
+  const [claimMessage, setClaimMessage] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (status === "authenticated" && !submittedLogin.current) router.replace("/");
@@ -59,7 +61,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
         const requested = new URLSearchParams(window.location.search).get("next");
         router.replace(safePostLoginPath(requested));
       } else {
-        await dispatch(register({ email: normalizedEmail, password })).unwrap();
+        const created = await dispatch(register({ email: normalizedEmail, password })).unwrap();
+        setClaimMessage(guestClaimMessage(created.claimedGuestData));
         setRegistered(true);
       }
     } catch (cause) {
@@ -76,6 +79,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <span className={styles.successMark} aria-hidden="true"><Check size={22} strokeWidth={2} /></span>
         <h2 id="register-success-title">Tạo tài khoản thành công</h2>
         <p>Tài khoản đã được tạo. Hãy đăng nhập để bắt đầu sử dụng Nichigo.</p>
+        {claimMessage && <p className={styles.claimNote}>{claimMessage}</p>}
         <Button onClick={() => router.push("/login")}>Đến trang đăng nhập</Button>
       </section>
     );

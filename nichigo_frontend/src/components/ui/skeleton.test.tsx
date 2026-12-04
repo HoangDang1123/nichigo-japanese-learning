@@ -72,11 +72,11 @@ test("SKEL-05/06/07/08/10: Home only uses its skeleton during auth checking", as
   }
 
   const loaded = renderToStaticMarkup(<HomeStudyDesk status="authenticated" authenticated progress={{
-    resume: { title: "Bài thử", context: "Bản ghi kiểm thử", href: "/learn", completedActivities: 1, totalActivities: 2 },
-    weeklyActivity: null, goal: null, recommendations: null,
+    resume: { title: "Bài thử", context: "Bản ghi kiểm thử", href: "/learn", chapter: { done: 1, total: 2 }, kind: "continue" },
+    assessments: [], completed: { done: 1, total: 2 },
   }} />);
   assert.match(loaded, /Bài thử/);
-  assert.match(loaded, /1 \/ 2 hoạt động/);
+  assert.match(loaded, /1 \/ 2 bài trong chặng/);
   assert.doesNotMatch(loaded, /class="skeleton /);
 });
 

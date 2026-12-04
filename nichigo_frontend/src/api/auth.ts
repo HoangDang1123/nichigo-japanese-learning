@@ -3,6 +3,9 @@ import { apiRequest, ApiError } from "./index";
 
 /** `emailVerified` is optional: an older backend omits it, which the UI treats as unknown (ADR-028). */
 export interface AuthUser { id: string; email: string; createdAt: string; updatedAt: string; emailVerified?: boolean }
+/** Learning data moved from the Guest to the new account at sign-up (JPN-012). */
+export interface ClaimedGuestData { bookmarks: number; completedLessons: number; attempts: number }
+export interface RegisterResult extends AuthUser { claimedGuestData: ClaimedGuestData | null }
 interface CsrfResponse { headerName: string; token: string }
 let csrf: CsrfResponse | null = null;
 let csrfRequest: Promise<CsrfResponse> | null = null;
@@ -67,13 +70,24 @@ export async function csrfMutate<T>(
 function mutate<T>(url: string, data?: unknown, signal?: AbortSignal): Promise<T> {
   return csrfMutate<T>("POST", url, data, signal);
 }
+function count(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+/** Tolerant reader for `claimedGuestData`: anything that is not an object means nothing was claimed. */
+export function parseClaimedGuestData(value: unknown): ClaimedGuestData | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  return { bookmarks: count(raw.bookmarks), completedLessons: count(raw.completedLessons), attempts: count(raw.attempts) };
+}
 export const authApi = {
   async currentUser(signal?: AbortSignal) {
     try { return await apiRequest<AuthUser>({ url: "/api/v1/auth/me", method: "GET", signal }); }
     catch (error) { if (error instanceof ApiError && error.status === 401) return null; throw error; }
   },
   async register(email: string, password: string, signal?: AbortSignal) {
-    return mutate<AuthUser>("/api/v1/auth/register", { email, password }, signal);
+    const body = await mutate<AuthUser & { claimedGuestData?: unknown }>("/api/v1/auth/register", { email, password }, signal);
+    const { claimedGuestData, ...user } = body;
+    return { ...user, claimedGuestData: parseClaimedGuestData(claimedGuestData) } as RegisterResult;
   },
   async login(email: string, password: string, signal?: AbortSignal) {
     const user = await mutate<AuthUser>("/api/v1/auth/login", { email, password }, signal);

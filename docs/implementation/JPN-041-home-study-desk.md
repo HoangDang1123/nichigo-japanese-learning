@@ -2,6 +2,8 @@
 
 **Status (2026-11-06):** Frontend presentation and its second visual polish iteration are implemented. The Product Owner approved **Desktop Light after polish iteration 2**. Dark and Mobile were tested by Codex but have not received independent visual approval from the owner. No merge, release or complete JPN-041 integration is claimed.
 
+**Update (2026-12-02, JPN-040 frontend):** the typed `HomeProgress` placeholders are replaced by real data read from `GET /api/v1/progress` and the published Learning Path: "Tiếp tục học" resume card, in-progress Assessments, overall completed count, inline skeletons and an error state with retry. Status: IMPLEMENTED against mocked responses only; NOT integrated with a running backend (the JPN-040 backend is not built), no visual verification of the new states, no Product Owner review. The weekly-activity, goal and recommendation placeholders were removed from `HomeProgress`. Details, selection rules and delegated choices: [JPN-040 progress frontend](JPN-040-progress-frontend.md). The paragraphs below describe the earlier presentation iteration; where they say the adapter supplies `null` or that no progress source exists, the 2026-12-02 update supersedes them.
+
 **Frontend branch:** `jpn-041/features/frontend-study-desk`, based on `origin/main` at `81c33d5`. This branch contains Home presentation and directly related documentation only; backend integration remains future JPN-040/JPN-041 work.
 
 ## Scope and architecture

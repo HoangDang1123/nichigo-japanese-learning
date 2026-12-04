@@ -162,6 +162,15 @@
   font-size: var(--font-size-2xl);
 }
 
+.claimNote {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-success);
+  border-radius: var(--radius-lg);
+  background: var(--color-success-subtle);
+  color: var(--color-text);
+  line-height: var(--line-height-relaxed);
+}
+
 .successMark {
   display: grid;
   width: 3rem;

@@ -1,5 +1,6 @@
 package com.nichigo.api.auth;
 
+import com.nichigo.api.account.AccountEmailService;
 import com.nichigo.api.auth.dto.CsrfResponse;
 import com.nichigo.api.auth.dto.LoginRequest;
 import com.nichigo.api.auth.dto.RegisterRequest;
@@ -38,6 +39,7 @@ public class AuthController {
     private final AuthService authService;
     private final RegistrationService registrationService;
     private final GuestService guestService;
+    private final AccountEmailService accountEmail;
     private final GuestCookies guestCookies;
     private final AuthenticationManager authenticationManager;
     private final HttpSessionSecurityContextRepository securityContextRepository;
@@ -46,7 +48,7 @@ public class AuthController {
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
     public AuthController(AuthService authService, RegistrationService registrationService,
-                          GuestService guestService, GuestCookies guestCookies,
+                          GuestService guestService, AccountEmailService accountEmail, GuestCookies guestCookies,
                           AuthenticationManager authenticationManager,
                           HttpSessionSecurityContextRepository securityContextRepository,
                           SessionAuthenticationStrategy sessionAuthenticationStrategy,
@@ -54,6 +56,7 @@ public class AuthController {
         this.authService = authService;
         this.registrationService = registrationService;
         this.guestService = guestService;
+        this.accountEmail = accountEmail;
         this.guestCookies = guestCookies;
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
@@ -71,6 +74,8 @@ public class AuthController {
                                                      HttpServletRequest servletRequest) {
         String guestToken = guestService.token(servletRequest);
         RegistrationService.Registration registration = registrationService.register(request, guestToken);
+        // ADR-028: after the registration transaction has committed; a mail problem never undoes the sign-up.
+        accountEmail.sendVerificationAfterRegistration(registration.user());
         ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.CREATED);
         // JPN-012: after a successful sign-up the Guest credential is never useful again (claimed, or
         // invalid/expired), so the browser drops it in the same response.

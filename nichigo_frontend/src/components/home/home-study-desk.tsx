@@ -1,35 +1,26 @@
-import type { CSSProperties } from "react";
 import Link from "next/link";
 import {
   ArrowRight, ArrowUpRight, BookOpen, ChartNoAxesColumn, Goal,
   Grid2X2, Languages, PencilLine, Play, Sparkles,
 } from "lucide-react";
 import type { AuthStatus } from "@/store/slices/auth-slice";
+import { Skeleton, SkeletonRegion } from "../ui/skeleton";
+import { RESUME_LABEL, assessmentProgressText, type HomeProgress } from "../progress/progress-model";
 import styles from "./home.module.css";
+import skeletonStyles from "./home-skeleton.module.css";
 
-/** Only verified JPN-040/041 learning data may populate this model. */
-export interface HomeProgress {
-  resume: {
-    title: string;
-    context: string;
-    href: string;
-    completedActivities: number;
-    totalActivities: number;
-  } | null;
-  weeklyActivity: readonly { dayLabel: string; minutes: number }[] | null;
-  goal: { title: string; context: string; completed: number; target: number } | null;
-  recommendations: readonly {
-    title: string;
-    description: string;
-    href: string;
-    minutes?: number;
-  }[] | null;
-}
+/** Only verified JPN-040/041 learning data (GET /progress matched to the published path) may populate this model. */
+export type { HomeProgress };
+
+/** loading: progress and path are being read; error: a read failed (retry offered); ready: `progress` is the result (null means nothing to show). */
+export type HomeDataStatus = "loading" | "error" | "ready";
 
 interface HomeStudyDeskProps {
   status: AuthStatus;
   authenticated: boolean;
   progress: HomeProgress | null;
+  dataStatus?: HomeDataStatus;
+  onRetry?: () => void;
 }
 
 const quickLinks = [
@@ -39,15 +30,16 @@ const quickLinks = [
   { title: "Luyện tập", subtitle: "Bắt đầu từ lộ trình", href: "/learn", icon: PencilLine, eyebrow: "PRACTICE" },
 ] as const;
 
-export function HomeStudyDesk({ status, authenticated, progress }: HomeStudyDeskProps) {
-  const data = authenticated ? progress : null;
+export function HomeStudyDesk({ status, authenticated, progress, dataStatus = "ready", onRetry }: HomeStudyDeskProps) {
+  const data = dataStatus === "ready" ? progress : null;
+  const dataLoading = dataStatus === "loading";
+  const dataError = dataStatus === "error";
   const checking = status === "checking";
   const unavailable = status === "unavailable";
   const guest = status === "guest" || (status === "authenticated" && !authenticated);
   const resume = data?.resume;
-  const activity = data?.weeklyActivity;
-  const goal = data?.goal;
-  const recommendations = data?.recommendations;
+  const assessments = data?.assessments ?? [];
+  const completed = data?.completed ?? null;
 
   return (
     <div className={styles.home}>
@@ -70,18 +62,32 @@ export function HomeStudyDesk({ status, authenticated, progress }: HomeStudyDesk
             <span className={styles.headingIcon}><Play size={18} fill="currentColor" aria-hidden="true" /></span>
             <h2 id="resume-heading">Tiếp tục học</h2>
           </div>
-          {resume ? (
+          {dataLoading ? (
+            <SkeletonRegion label="Đang tải bài học gần đây…" className={styles.emptyBody}>
+              <div className={skeletonStyles.stack} aria-hidden="true">
+                <Skeleton variant="line" width="min(78%, 18rem)" height="1.4rem" />
+                <Skeleton variant="line" width="min(55%, 12rem)" />
+                <Skeleton variant="block" width="9rem" height="2.5rem" />
+              </div>
+            </SkeletonRegion>
+          ) : dataError ? (
+            <div className={styles.emptyBody} role="alert">
+              <p className={styles.emptyTitle}>Chưa tải được tiến độ học tập</p>
+              <p className={styles.muted}>Vui lòng kiểm tra kết nối và thử lại. Lộ trình vẫn dùng được trong lúc chờ.</p>
+              {onRetry && <button type="button" className={styles.retryButton} onClick={onRetry}>Thử lại</button>}
+            </div>
+          ) : resume ? (
             <div className={styles.resumeBody}>
               <p className={styles.resumeTitle}>{resume.title}</p>
               <p className={styles.muted}>{resume.context}</p>
-              {resume.totalActivities > 0 && (
+              {resume.chapter && resume.chapter.total > 0 && (
                 <div className={styles.progressLine}>
-                  <progress value={resume.completedActivities} max={resume.totalActivities} aria-label="Tiến độ bài học" />
-                  <span>{resume.completedActivities} / {resume.totalActivities} hoạt động</span>
+                  <progress value={resume.chapter.done} max={resume.chapter.total} aria-label="Số bài đã hoàn thành trong chặng" />
+                  <span>{resume.chapter.done} / {resume.chapter.total} bài trong chặng</span>
                 </div>
               )}
               <Link className={styles.primaryLink} href={resume.href}>
-                Tiếp tục bài học <ArrowRight size={17} aria-hidden="true" />
+                {RESUME_LABEL[resume.kind]} <ArrowRight size={17} aria-hidden="true" />
               </Link>
             </div>
           ) : (
@@ -105,15 +111,37 @@ export function HomeStudyDesk({ status, authenticated, progress }: HomeStudyDesk
               )}
             </div>
           )}
+          {assessments.length > 0 && (
+            <ul className={styles.assessmentList} aria-label="Bài kiểm tra đang làm dở">
+              {assessments.map((item) => (
+                <li key={item.key}>
+                  <Link className={styles.assessmentLink} href={item.href}>
+                    <span><strong>{assessmentProgressText(item.answered, item.total)}</strong><small>{item.title} · {item.context}</small></span>
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className={styles.panel} aria-labelledby="activity-heading">
           <div className={styles.panelHeading}>
             <ChartNoAxesColumn className={styles.sectionIcon} size={24} aria-hidden="true" />
             <h2 id="activity-heading">Tiến độ học tập</h2>
-            <span className={styles.periodLabel}>7 ngày gần đây</span>
+            {!completed && <span className={styles.periodLabel}>7 ngày gần đây</span>}
           </div>
-          {activity?.length ? <ActivityChart days={activity} /> : (
+          {dataLoading ? (
+            <SkeletonRegion label="Đang tải tiến độ học tập…" className={skeletonStyles.stack}>
+              <Skeleton variant="line" width="70%" height="1.4rem" /><Skeleton variant="block" height="0.5rem" /><Skeleton variant="line" width="40%" />
+            </SkeletonRegion>
+          ) : completed ? (
+            <div className={styles.completedBody}>
+              <p className={styles.completedCount}><strong>{completed.done}</strong> / {completed.total} bài đã hoàn thành</p>
+              <progress className={styles.completedBar} value={completed.done} max={completed.total} aria-label="Số bài đã hoàn thành" />
+              <Link className={styles.textLink} href="/progress">Xem tiến độ <ArrowRight size={15} aria-hidden="true" /></Link>
+            </div>
+          ) : (
             <div className={styles.activityEmpty}>
               {!checking && !unavailable && (
                 <span className={styles.emptyWeek} aria-hidden="true">
@@ -122,6 +150,7 @@ export function HomeStudyDesk({ status, authenticated, progress }: HomeStudyDesk
               )}
               <p className={styles.emptyTitle}>
                 {checking ? "Đang kiểm tra dữ liệu hoạt động"
+                  : dataError ? "Chưa tải được dữ liệu tiến độ"
                   : unavailable ? "Chưa thể tải hoạt động"
                     : guest ? "Hoạt động học sẽ hiển thị ở đây"
                       : "Chưa có dữ liệu hoạt động"}
@@ -142,21 +171,13 @@ export function HomeStudyDesk({ status, authenticated, progress }: HomeStudyDesk
           <div className={styles.panelHeading}>
             <Sparkles className={styles.sectionIcon} size={24} aria-hidden="true" />
             <div>
-              <h2 id="recommendations-heading">{recommendations?.length ? "Hôm nay nên học gì?" : "Bắt đầu từ đây"}</h2>
-              <p className={styles.headingDescription}>
-                {recommendations?.length ? "Gợi ý từ hành trình học của bạn" : "Chọn một hướng để khám phá"}
-              </p>
+              <h2 id="recommendations-heading">Bắt đầu từ đây</h2>
+              <p className={styles.headingDescription}>Chọn một hướng để khám phá</p>
             </div>
           </div>
           <div className={styles.recommendationList}>
-            {recommendations?.length ? recommendations.map((item) => (
-              <Recommendation key={`${item.href}-${item.title}`} title={item.title} description={item.description} href={item.href} minutes={item.minutes} />
-            )) : (
-              <>
-                <Recommendation title="Khám phá lộ trình học" description="Xem nơi bạn có thể bắt đầu học tiếng Nhật." href="/learn" />
-                <Recommendation title="Duyệt thư viện kỹ năng" description="Tìm hiểu Kana, từ vựng và ngữ pháp." href="/skills" />
-              </>
-            )}
+            <Recommendation title="Khám phá lộ trình học" description="Xem nơi bạn có thể bắt đầu học tiếng Nhật." href="/learn" />
+            <Recommendation title="Duyệt thư viện kỹ năng" description="Tìm hiểu Kana, từ vựng và ngữ pháp." href="/skills" />
           </div>
           {guest && <p className={styles.panelFootnote}><Link href="/login">Đăng nhập</Link> để xem gợi ý cá nhân khi tiến độ học tập được hỗ trợ.</p>}
         </section>
@@ -166,20 +187,18 @@ export function HomeStudyDesk({ status, authenticated, progress }: HomeStudyDesk
             <Goal className={styles.sectionIcon} size={24} aria-hidden="true" />
             <h2 id="goal-heading">Mục tiêu học tập</h2>
           </div>
-          {goal && goal.target > 0 ? <GoalSummary goal={goal} /> : (
-            <div className={styles.goalEmpty}>
-              <span className={styles.goalPlaceholder} aria-hidden="true"><Goal size={21} strokeWidth={1.6} /></span>
-              <div>
-                <p className={styles.emptyTitle}>
-                  {checking ? "Đang kiểm tra mục tiêu"
-                    : unavailable ? "Chưa thể xem mục tiêu"
-                      : "Chưa có mục tiêu học tập"}
-                </p>
-                <p className={styles.muted}>Mục tiêu học tập sẽ xuất hiện khi tính năng này sẵn sàng.</p>
-                <Link className={styles.textLink} href="/learn">Xem lộ trình <ArrowRight size={15} aria-hidden="true" /></Link>
-              </div>
+          <div className={styles.goalEmpty}>
+            <span className={styles.goalPlaceholder} aria-hidden="true"><Goal size={21} strokeWidth={1.6} /></span>
+            <div>
+              <p className={styles.emptyTitle}>
+                {checking ? "Đang kiểm tra mục tiêu"
+                  : unavailable ? "Chưa thể xem mục tiêu"
+                    : "Chưa có mục tiêu học tập"}
+              </p>
+              <p className={styles.muted}>Mục tiêu học tập sẽ xuất hiện khi tính năng này sẵn sàng.</p>
+              <Link className={styles.textLink} href="/learn">Xem lộ trình <ArrowRight size={15} aria-hidden="true" /></Link>
             </div>
-          )}
+          </div>
         </section>
       </div>
 
@@ -219,39 +238,5 @@ function Recommendation({ title, description, href, minutes }: {
       {minutes !== undefined && <span className={styles.timeChip}>{minutes} phút</span>}
       <ArrowUpRight size={18} aria-hidden="true" />
     </Link>
-  );
-}
-
-function ActivityChart({ days }: { days: NonNullable<HomeProgress["weeklyActivity"]> }) {
-  const maximum = Math.max(...days.map((day) => day.minutes), 1);
-  return (
-    <div className={styles.activityChart} role="list" aria-label="Thời gian học theo ngày trong 7 ngày gần đây">
-      {days.map((day, index) => (
-        <div className={styles.activityDay} role="listitem" key={`${day.dayLabel}-${index}`}
-          aria-label={`${day.dayLabel}: ${day.minutes} phút`}>
-          <span className={styles.chartTrack}>
-            <span className={styles.chartBar} style={{ height: `${Math.max(0, Math.min(100, day.minutes / maximum * 100))}%` }} />
-          </span>
-          <span className={styles.dayLabel}>{day.dayLabel}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function GoalSummary({ goal }: { goal: NonNullable<HomeProgress["goal"]> }) {
-  const percent = Math.max(0, Math.min(100, goal.completed / goal.target * 100));
-  return (
-    <div className={styles.goalBody}>
-      <div className={styles.goalRing} style={{ "--goal-progress": `${percent}%` } as CSSProperties}
-        role="img" aria-label={`Đã hoàn thành ${goal.completed} trên ${goal.target} mục tiêu`}>
-        <strong>{Math.round(percent)}%</strong>
-      </div>
-      <div className={styles.goalCopy}>
-        <h3>{goal.title}</h3>
-        <p>{goal.context}</p>
-        <span>Đã hoàn thành: {goal.completed} / {goal.target}</span>
-      </div>
-    </div>
   );
 }

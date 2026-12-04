@@ -65,7 +65,9 @@ export function SpotlightTour({ pathname, ready, signedIn }: SpotlightTourProps)
   const directionRef = React.useRef<1 | -1>(1);
   const frameRef = React.useRef(0);
   const sessionRef = React.useRef(session);
-  React.useEffect(() => { sessionRef.current = session; }, [session]);
+  // Must be a layout effect declared before the measuring layout effect below: layout effects run before passive effects, so a
+  // passive sync would leave the ref stale (null on the first step) when measure() runs.
+  React.useLayoutEffect(() => { sessionRef.current = session; }, [session]);
 
   const close = React.useCallback((markSeen: boolean) => {
     if (markSeen) writeTourSeen(getStorage());
@@ -142,6 +144,9 @@ export function SpotlightTour({ pathname, ready, signedIn }: SpotlightTourProps)
     measure();
     const panel = panelRef.current;
     if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+    // Defensive: one more measure next frame so the backdrop never blocks the page without a highlight and popover.
+    const retry = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(retry);
   }, [step, measure]);
 
   // Re-measure on resize and scroll (throttled to one frame).

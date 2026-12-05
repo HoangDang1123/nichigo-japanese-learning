@@ -119,6 +119,19 @@ test("replay does not depend on the seen flag (the account menu starts the tour 
   assert.match(source, /TOUR_REPLAY_EVENT/);
 });
 
+test("regression: sessionRef is synced in a layout effect declared before the measuring layout effect", () => {
+  // Bug 2026-12-05: a passive useEffect sync left sessionRef null when the first step's layout effect called measure(),
+  // so nothing was highlighted and the backdrop blocked the page. The Node runner has no DOM, so effect order is asserted on source.
+  const source = readFileSync(join(__dirname, "..", "..", "..", "src", "components", "tour", "spotlight-tour.tsx"), "utf8");
+  const sync = source.indexOf("sessionRef.current = session");
+  const measuring = source.indexOf("// On each step:");
+  assert.ok(sync !== -1 && measuring !== -1 && sync < measuring, "sync is declared before the measuring effect");
+  assert.match(source.slice(source.lastIndexOf("\n", sync), sync), /React\.useLayoutEffect\(/, "sync is a layout effect, not a passive one");
+  assert.doesNotMatch(source, /React\.useEffect\(\(\) => \{ sessionRef\.current = session/);
+  const measureEffect = source.slice(measuring, source.indexOf("// Re-measure on resize"));
+  assert.match(measureEffect, /requestAnimationFrame\(measure\)/, "a follow-up measure guards against a blocked page");
+});
+
 test("storage failure: reads and writes never throw; auto-start happens once per page session only", () => {
   assert.equal(readTourSeen(brokenStorage), "unavailable");
   assert.equal(readTourSeen(null), "unavailable");

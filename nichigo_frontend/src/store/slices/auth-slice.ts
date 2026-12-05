@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { ApiError } from "../../api";
 import { authApi, type AuthUser } from "../../api/auth";
+import { guestSession } from "../../lib/guest/guest-client";
 
 export type AuthStatus = "checking" | "guest" | "authenticated" | "unavailable";
 export type AuthErrorCategory = "network" | "configuration" | "server" | "request" | null;
@@ -44,7 +45,12 @@ function isAborted(error: unknown, aborted: boolean): boolean {
 export const checkSession = createAsyncThunk("auth/checkSession", async (_, { signal }) => authApi.currentUser(signal), { serializeError: serializedFailure });
 export const login = createAsyncThunk("auth/login", async ({ email, password }: { email: string; password: string }, { signal }) => authApi.login(email, password, signal), { serializeError: serializedFailure });
 export const logout = createAsyncThunk("auth/logout", async (_, { signal }) => { await authApi.logout(signal); }, { serializeError: serializedFailure });
-export const register = createAsyncThunk("auth/register", async ({ email, password }: { email: string; password: string }, { signal }) => authApi.register(email, password, signal), { serializeError: serializedFailure });
+export const register = createAsyncThunk("auth/register", async ({ email, password }: { email: string; password: string }, { signal }) => {
+  const result = await authApi.register(email, password, signal);
+  // The backend moved the Guest's data and cleared its cookie: stop any Guest call (it would 401) and forget Guest state.
+  guestSession.markClaimed();
+  return result;
+}, { serializeError: serializedFailure });
 
 const authSlice = createSlice({
   name: "auth", initialState, reducers: {},

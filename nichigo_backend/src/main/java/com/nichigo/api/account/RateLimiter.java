@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * In-memory sliding-window limiter for a single backend instance (ADR-028, delegated). State is lost on
  * restart and not shared across instances; a shared store is needed before running more than one instance.
  */
-class RateLimiter {
+public class RateLimiter {
     private static final int MAX_KEYS = 50_000;
 
     private final Clock clock;
@@ -19,14 +19,14 @@ class RateLimiter {
     private final long windowMillis;
     private final Map<String, ArrayDeque<Long>> hits = new ConcurrentHashMap<>();
 
-    RateLimiter(Clock clock, int limit, Duration window) {
+    public RateLimiter(Clock clock, int limit, Duration window) {
         this.clock = clock;
         this.limit = limit;
         this.windowMillis = window.toMillis();
     }
 
     /** Records an attempt and returns true when it is within the limit. Rejected attempts are not recorded. */
-    boolean tryAcquire(String key) {
+    public boolean tryAcquire(String key) {
         long now = clock.millis();
         if (hits.size() > MAX_KEYS) evict(now);
         ArrayDeque<Long> deque = hits.computeIfAbsent(key, k -> new ArrayDeque<>());
@@ -38,7 +38,7 @@ class RateLimiter {
         }
     }
 
-    long retryAfterSeconds() {
+    public long retryAfterSeconds() {
         return Math.max(1, windowMillis / 1000);
     }
 

@@ -1,0 +1,42 @@
+# JPN-051 production profile (SPRING_PROFILES_ACTIVE=prod). No secrets here; every secret is an environment variable.
+# ProductionStartupGuard refuses to start when the required variables are missing or unsafe.
+
+server:
+  # Render terminates TLS and forwards to the app. "native" lets Tomcat's RemoteIpValve apply X-Forwarded-For and
+  # X-Forwarded-Proto from trusted (private-network) proxies only, so getRemoteAddr() is the real client (rate
+  # limits) and requests count as secure (HSTS). Do not expose the app on a public port without the proxy.
+  forward-headers-strategy: native
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
+  servlet:
+    session:
+      cookie:
+        # Vercel (web) and Render (API) are different sites, so the browser only sends the cookies cross-site with
+        # SameSite=None; Secure. Override with Lax if a custom domain puts web and API on one site.
+        secure: ${SESSION_COOKIE_SECURE:true}
+        same-site: ${SESSION_COOKIE_SAME_SITE:None}
+
+nichigo:
+  guest:
+    cookie:
+      secure: ${GUEST_COOKIE_SECURE:true}
+      same-site: ${GUEST_COOKIE_SAME_SITE:None}
+
+spring:
+  datasource:
+    hikari:
+      # Neon Free allows few connections and suspends idle compute; keep the pool small and drop stale connections.
+      maximum-pool-size: ${DB_POOL_MAX:5}
+      minimum-idle: ${DB_POOL_MIN_IDLE:0}
+      connection-timeout: 30000
+      max-lifetime: 600000
+      idle-timeout: 120000
+
+logging:
+  level:
+    root: INFO
+    com.nichigo: INFO
+    org.springframework.security: WARN

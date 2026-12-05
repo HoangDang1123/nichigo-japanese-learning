@@ -1138,7 +1138,9 @@ class AssessmentAttemptsIntegrationTest {
         int version = answerAll(id, user, view, Set.of());
         failListener.set(true);
         try {
-            assertThrows(Exception.class, () -> submit(id, user, "{\"version\":" + version + "}", 200));
+            // JPN-051: an unexpected failure is now a generic 500 body (it used to surface as a thrown exception in MockMvc).
+            String failed = submit(id, user, "{\"version\":" + version + "}", 500).getResponse().getContentAsString();
+            assertTrue(failed.contains("internal_error"));
         } finally { failListener.set(false); }
         assertEquals("in_progress", statusOf(id));
         assertEquals(0, count("SELECT count(*) FROM assessment_attempt_answers WHERE attempt_id=? AND correct IS NOT NULL", UUID.fromString(id)));

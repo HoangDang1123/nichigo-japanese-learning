@@ -45,6 +45,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/health", "/actuator/health", "/api/v1/auth/csrf",
                                 "/api/v1/auth/register", "/api/v1/auth/login",
+                                // ADR-028: reachable without a session (the link is opened from an email,
+                                // possibly in another browser); CSRF still applies to every POST.
+                                "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm",
+                                "/api/v1/auth/email-verification/confirm",
                                 "/api/v1/guest/**", "/api/v1/skills/bookmarks/**",
                                 "/api/v1/skills/bookmarks").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/learning-paths", "/api/v1/learning-paths/**",

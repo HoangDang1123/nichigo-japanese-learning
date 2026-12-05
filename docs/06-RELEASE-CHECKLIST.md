@@ -36,6 +36,7 @@
 - [ ] Current free-tier limits and expiration/retention policy rechecked before launch.
 - [ ] Health check, logging, incident response and migration recovery documented.
 - [ ] Paid hosting or public beta approval explicitly obtained from owner if needed.
+- [ ] **BLOCKER — Account email (ADR-028).** The Product Owner must choose a mail provider (and approve any cost); then `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` and `APP_BASE_URL` must be configured in production and a real verification and reset email sent and opened end to end. Production refuses to start in `log` mode unless `MAIL_ALLOW_LOG_IN_PRODUCTION=true`. Also decide whether the single-instance in-memory rate limiter is enough.
 
 ## E2E scenario
 Guest visits → skips/completes tour → begins beginner lesson → submits quiz → completes lesson → quota increments once → registers/logs in → progress persists (if merge approved) → revisits skill view → sees consistent status.

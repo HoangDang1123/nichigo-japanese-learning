@@ -36,6 +36,18 @@ nichigo:
     practice-secret: ${PRACTICE_TOKEN_SECRET:}
   stroke:
     storage-root: ${STROKE_STORAGE_ROOT:}
+  app:
+    # Base URL of the web app; builds the links in verification and reset emails. Required in production.
+    base-url: ${APP_BASE_URL:http://localhost:3000}
+  mail:
+    # ADR-028: SMTP when MAIL_HOST is set; otherwise the log sender (dev/test only; production refuses it).
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:}
+    allow-log-in-production: ${MAIL_ALLOW_LOG_IN_PRODUCTION:false}
+    async: true
   guest:
     cookie:
       secure: ${GUEST_COOKIE_SECURE:${SESSION_COOKIE_SECURE:false}}

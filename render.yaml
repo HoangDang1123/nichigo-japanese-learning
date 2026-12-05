@@ -1,0 +1,38 @@
+# JPN-050 Render Blueprint (DELEGATED, pending PO review). Nothing happens until the Product Owner creates a
+# Blueprint or service in Render from this file; it holds NO secret values (sync: false = entered by hand in Render).
+# Not validated against Render (no account used). Variable meanings: docs/implementation/JPN-050-deployment-runbook.md.
+services:
+  - type: web
+    name: nichigo-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./nichigo_backend/Dockerfile
+    dockerContext: .
+    # No database call, so health checks do not wake the Neon compute; use /actuator/health for a deep manual check.
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: PRACTICE_TOKEN_SECRET
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: MAIL_HOST
+        sync: false
+      - key: MAIL_PORT
+        sync: false
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false

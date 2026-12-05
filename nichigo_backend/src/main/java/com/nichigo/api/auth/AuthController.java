@@ -41,6 +41,7 @@ public class AuthController {
     private final GuestService guestService;
     private final AccountEmailService accountEmail;
     private final GuestCookies guestCookies;
+    private final LoginAttemptLimiter loginLimiter;
     private final AuthenticationManager authenticationManager;
     private final HttpSessionSecurityContextRepository securityContextRepository;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
@@ -49,6 +50,7 @@ public class AuthController {
 
     public AuthController(AuthService authService, RegistrationService registrationService,
                           GuestService guestService, AccountEmailService accountEmail, GuestCookies guestCookies,
+                          LoginAttemptLimiter loginLimiter,
                           AuthenticationManager authenticationManager,
                           HttpSessionSecurityContextRepository securityContextRepository,
                           SessionAuthenticationStrategy sessionAuthenticationStrategy,
@@ -58,6 +60,7 @@ public class AuthController {
         this.guestService = guestService;
         this.accountEmail = accountEmail;
         this.guestCookies = guestCookies;
+        this.loginLimiter = loginLimiter;
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
@@ -87,6 +90,8 @@ public class AuthController {
     public UserResponse login(@Valid @RequestBody LoginRequest request,
                               HttpServletRequest servletRequest,
                               HttpServletResponse servletResponse) {
+        // JPN-051: counted before any credential work, whatever the outcome (no account enumeration).
+        loginLimiter.acquire(AuthService.normalizeEmail(request.email()), servletRequest.getRemoteAddr());
         if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new BadCredentialsException("Invalid credentials.");
         }

@@ -19,7 +19,7 @@ public class AccountException extends RuntimeException {
                 "The link is invalid or has expired.", 0);
     }
 
-    static AccountException rateLimited(long retryAfterSeconds) {
+    public static AccountException rateLimited(long retryAfterSeconds) {
         return new AccountException(HttpStatus.TOO_MANY_REQUESTS, "rate_limited",
                 "Too many requests. Try again later.", retryAfterSeconds);
     }

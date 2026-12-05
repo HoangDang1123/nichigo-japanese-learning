@@ -1,6 +1,6 @@
 # ADR-028 — Frontend: email verification and password reset
 
-**Status: IMPLEMENTED (frontend only), NOT INTEGRATED, not visually reviewed by the PO.** Contract: [ADR-028-account-email-contract.md](ADR-028-account-email-contract.md) (DELEGATED — PENDING PO REVIEW, ADR-031). The backend endpoints do not exist yet; everything here is built to the contract and tested against a mocked Axios adapter only. Branch `jpn-010/features/frontend-account-email`, stacked on the docs branch that adds the contract.
+**Status (2026-12-05): IMPLEMENTED and E2E-verified locally against the merged backend (PR #81) with the log mailer (no mail provider): forgot password → neutral message → reset link → new password saved → reused token rejected (400) → login with new password; verification banner → resend (202) → verify link → banner gone. Token is removed from the URL after reading. Not visually reviewed by the PO; real SMTP delivery untested (no provider chosen).** Contract: [ADR-028-account-email-contract.md](ADR-028-account-email-contract.md) (DELEGATED — PENDING PO REVIEW, ADR-031); backend: [ADR-028-account-email-backend.md](ADR-028-account-email-backend.md).
 
 ## Scope delivered
 

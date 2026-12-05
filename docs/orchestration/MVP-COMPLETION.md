@@ -15,12 +15,12 @@ Working tracker for the one-pass MVP completion the Product Owner delegated on 2
 | 7 | Lesson completion and progress API, "Hoàn thành bài" | JPN-040 BE+FE | MERGED (BE PR #72, FE PR #75), E2E-verified locally 2026-12-05 |
 | 8 | Home Study Desk resume and `/progress` on real data | JPN-041 | MERGED (PR #75), E2E-verified locally 2026-12-05 |
 | 9 | Practice mode (immediate feedback, no score) | JPN-032 Practice | MERGED (BE PR #73, FE PR #76), E2E-verified locally 2026-12-05 |
-| 10 | Guest claim at sign-up | JPN-012 | IN PROGRESS (backend) |
-| 11 | Email verification and password reset, provider-neutral | ADR-028 | PLANNED (contract merged in PR #69; FE branch `jpn-010/features/frontend-account-email` pushed, waiting for backend) |
-| 12 | Spotlight onboarding tour | JPN-034 | MERGED (PR #67); browser walk-through pending |
+| 10 | Guest claim at sign-up | JPN-012 | MERGED (BE PR #78, FE PR #80), E2E-verified locally 2026-12-05 |
+| 11 | Email verification and password reset, provider-neutral | ADR-028 | MERGED (BE PR #81, FE PR #82), E2E-verified locally 2026-12-05 with the log mailer; no mail provider chosen (release blocker) |
+| 12 | Spotlight onboarding tour | JPN-034 | MERGED (PR #67, fix PR #79), browser-verified 2026-12-05 (all steps, keyboard, finish) |
 | 13 | `/licenses` page | release blocker | MERGED (PR #68); browser-checked 2026-12-05; licensing review still a release blocker |
-| 14 | Security hardening and deployment preparation (no deploy) | JPN-051, JPN-050 | PLANNED |
-| 15 | End-to-end verification of the vertical slice | JPN-052 | PARTIAL: assessment, practice, progress, Home and `/licenses` verified locally against the real backend on 2026-12-05 in a disposable schema (Guest; Light desktop, Dark mobile). User sign-up/claim, email and tour not yet covered |
+| 14 | Security hardening and deployment preparation (no deploy) | JPN-051, JPN-050 | MERGED (PR #83); locally tested; nothing deployed, Docker image not built, runbook not executed |
+| 15 | End-to-end verification of the vertical slice | JPN-052 | PARTIAL: verified locally against the real backend on 2026-12-05 in a disposable schema: assessment, practice, progress, Home, `/licenses`, tour, Guest claim at sign-up, email verification and reset (log mailer); Light desktop and Dark mobile. Not covered: hosted environment, real mail, cold start |
 
 ## Delegated choices — PENDING PO REVIEW
 

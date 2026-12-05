@@ -31,6 +31,8 @@
     "src/store/index.ts",
     "src/store/slices/auth-slice.ts",
     "src/lib/auth/auth-validation.ts",
+    "src/lib/auth/account-email.ts",
+    "src/lib/auth/account-email.test.ts",
     "src/components/theme-switcher-icons.tsx",
     "src/components/theme-switcher-icons.test.tsx",
     "src/components/ui/skeleton.tsx",

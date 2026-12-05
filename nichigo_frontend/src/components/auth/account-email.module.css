@@ -1,0 +1,4 @@
+.forgot { align-self: flex-end; margin-top: calc(-1 * var(--space-2)); color: var(--color-primary); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); text-decoration: underline; text-underline-offset: 0.2em; }
+.result { padding: var(--space-3) var(--space-4); border: var(--border-width) solid var(--color-success); border-radius: var(--radius-md); background: var(--color-success-subtle); color: var(--color-text); font-size: var(--font-size-sm); line-height: var(--line-height-relaxed); }
+.actions { display: flex; width: 100%; flex-direction: column; gap: var(--space-3); }
+.muted { color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: var(--line-height-relaxed); }

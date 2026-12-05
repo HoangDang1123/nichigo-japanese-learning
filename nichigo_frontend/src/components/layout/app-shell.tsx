@@ -7,6 +7,7 @@ import { logout } from "@/store/slices/auth-slice";
 import { SpotlightTour } from "@/components/tour/spotlight-tour";
 import { AppHeader } from "./app-header";
 import { DesktopSidebar } from "./desktop-sidebar";
+import { VerifyEmailBanner } from "./verify-email-banner";
 import styles from "./app-shell.module.css";
 
 interface AppShellProps {
@@ -43,6 +44,7 @@ export function AppShell({ children, title, hideSidebar = false }: AppShellProps
       <div className={styles.workspace}>
         <AppHeader title={title} pathname={pathname} status={status} user={user}
           onLogout={async () => { await dispatch(logout()).unwrap(); }} />
+        <VerifyEmailBanner />
         <main id="main-content" className={styles.main} tabIndex={-1}>{children}</main>
       </div>
       <SpotlightTour pathname={pathname} ready={status !== "checking"} signedIn={status === "authenticated"} />

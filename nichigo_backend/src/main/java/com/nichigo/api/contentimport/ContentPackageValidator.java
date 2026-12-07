@@ -116,7 +116,7 @@ public final class ContentPackageValidator {
                     ? parseCsv(files.get(path), path, type, context)
                     : parseArrayFile(files.get(path), path, type, version, context));
         }
-        if (context.truncated) return invalid(context);
+        if (context.errorsTruncated) return invalid(context);
         new CanonicalContentValidator(mapper, version).validate(entries, resolver, context);
         ValidationReport report = context.report();
         return report.valid() ? new ParsedPackage(report, manifest, Map.copyOf(entries))

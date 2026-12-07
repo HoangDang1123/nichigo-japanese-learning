@@ -201,7 +201,8 @@ class ContentPackageValidatorTest {
         ValidationReport report = validator.dryRun(files, null);
         assertFalse(report.valid());
         assertTrue(report.truncated());
-        assertEquals(ContentPackageValidator.MAX_DIAGNOSTICS, report.errors().size() + report.warnings().size());
+        assertEquals(ContentPackageValidator.MAX_DIAGNOSTICS, report.errors().size());
+        assertTrue(report.warnings().size() <= ContentPackageValidator.MAX_DIAGNOSTICS);
         assertEquals(report, validator.dryRun(files, null));
 
         files = valid();
@@ -212,6 +213,46 @@ class ContentPackageValidatorTest {
                 "\"path\": \"../items.csv\""));
         expect("PACKAGE_VERSION_UNSUPPORTED", edit("lessons.json", "\"schemaVersion\": \"1.0\"",
                 "\"schemaVersion\": \"2.0\""));
+    }
+
+    private Map<String, byte[]> manyKanaItems(int good, int bad) {
+        Map<String, byte[]> files = valid();
+        StringBuilder csv = new StringBuilder("key,kind,payload,rightsKey\n");
+        for (int index = 0; index < good; index++)
+            csv.append("kana-").append(index)
+                    .append(",kana,\"{\"\"script\"\":\"\"hiragana\"\",\"\"glyph\"\":\"\"あ\"\",\"\"reading\"\":\"\"a\"\"}\",original-sample\n");
+        for (int index = 0; index < bad; index++)
+            csv.append("bad-").append(index).append(",kana,{},original-sample\n");
+        files.put("items.csv", csv.toString().getBytes(StandardCharsets.UTF_8));
+        return files;
+    }
+
+    @Test void warningsBeyondCapStayValidAndAreTruncated() {
+        ValidationReport report = validator.dryRun(manyKanaItems(250, 0), null);
+        assertTrue(report.errors().isEmpty(), report.errors().toString());
+        assertTrue(report.valid());
+        assertTrue(report.truncated());
+        assertFalse(report.publicationReady());
+        assertEquals(ContentPackageValidator.MAX_DIAGNOSTICS, report.warnings().size());
+        assertNotNull(validator.parse(manyKanaItems(250, 0), null).manifest());
+    }
+
+    @Test void warningsDoNotDisplaceErrors() {
+        ValidationReport report = validator.dryRun(manyKanaItems(250, 3), null);
+        assertFalse(report.valid());
+        assertTrue(report.truncated());
+        assertFalse(report.errors().isEmpty());
+        assertTrue(report.errors().size() <= ContentPackageValidator.MAX_DIAGNOSTICS);
+        assertTrue(report.errors().stream().anyMatch(d -> "bad-0".equals(d.entityKey())
+                || d.pointer().startsWith("/250")), report.errors().toString());
+        assertEquals(ContentPackageValidator.MAX_DIAGNOSTICS, report.warnings().size());
+    }
+
+    @Test void errorsBeyondCapAreInvalidAndTruncated() {
+        ValidationReport report = validator.dryRun(manyKanaItems(0, 250), null);
+        assertFalse(report.valid());
+        assertTrue(report.truncated());
+        assertEquals(ContentPackageValidator.MAX_DIAGNOSTICS, report.errors().size());
     }
 
     @Test void oneCanonicalItemCanBeReusedByMultipleLessons() {

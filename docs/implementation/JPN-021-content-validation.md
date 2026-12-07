@@ -57,3 +57,7 @@ Run `./mvnw test` only with `DB_URL` pointing to a disposable local PostgreSQL s
 ### JPN-022 handoff
 
 Provide an authenticated operator entry point; define batch identity and idempotent key reconciliation with edit-version conflicts; store import records and audit provenance; authorize rights review and re-review; validate the complete candidate under locks against live rights and dependent revisions; enforce public API size bounds before publication; seal and advance Item/Media/Lesson/Path revisions atomically; support withdrawal and media delivery authorization. None of these operations is performed by the JPN-021 CLI.
+
+## 2026-12-07 note: independent diagnostic caps
+
+The 200-diagnostic cap now applies separately to errors and warnings (`CanonicalContentValidator.MAX_DIAGNOSTICS`). `valid` is true when there are no errors, even if warnings were truncated; `truncated` is true when any diagnostic was dropped. Previously a package with many `RIGHTS_REVIEW_REQUIRED` warnings (course v0.3.0, about 230) was rejected as invalid with zero errors. When errors exceed the cap, parsing stops early as before. Importer and CLI exit codes follow `valid`, so warning-only packages import and validate normally. Tests: `ContentPackageValidatorTest` (warning cap, mixed, error cap).

@@ -530,6 +530,7 @@ public final class CanonicalContentValidator {
         // Dry-run has no operator authorization, live publication locks, or revision sealing.
         boolean publicationReady = false;
         boolean truncated = false;
+        boolean errorsTruncated = false;
         void error(String code, String file, Integer line, Integer row, String field, String pointer, String key) {
             add(code, "error", file, line, row, field, pointer, key);
         }
@@ -539,7 +540,13 @@ public final class CanonicalContentValidator {
         }
         private void add(String code, String severity, String file, Integer line, Integer row,
                          String field, String pointer, String key) {
-            if (errors.size() + warnings.size() >= MAX_DIAGNOSTICS) { truncated = true; return; }
+            // Errors and warnings have independent budgets so warnings can never hide errors.
+            boolean isError = severity.equals("error");
+            if ((isError ? errors : warnings).size() >= MAX_DIAGNOSTICS) {
+                truncated = true;
+                if (isError) errorsTruncated = true;
+                return;
+            }
             String location = pointer == null || pointer.isEmpty() ? "this record" : pointer;
             String message = switch (code) {
                 case "CONTENT_REQUIRED_FIELD" -> "Required field is missing at " + location + ".";
@@ -566,7 +573,7 @@ public final class CanonicalContentValidator {
                     .thenComparing(ValidationReport.Diagnostic::pointer, Comparator.nullsFirst(String::compareTo))
                     .thenComparing(ValidationReport.Diagnostic::code);
             errors.sort(order); warnings.sort(order);
-            return new ValidationReport(errors.isEmpty() && !truncated, errors.isEmpty() && publicationReady && !truncated,
+            return new ValidationReport(errors.isEmpty(), errors.isEmpty() && publicationReady,
                     truncated, List.copyOf(errors), List.copyOf(warnings));
         }
     }

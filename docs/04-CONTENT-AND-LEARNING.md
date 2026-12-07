@@ -91,10 +91,11 @@ Số lượng bài, thứ tự, mục tiêu cụ thể và mức JLPT của từ
 Khung này cụ thể hóa ADR-014 và ADR-026. Danh sách chương có thể điều chỉnh khi soạn; mỗi chương vẫn cần soạn, soát (ADR-024) và Product Owner chấp nhận trước khi xuất bản. Chưa phải cam kết bao phủ N5.
 
 - **Nguyên tắc:** đi từ dễ tới khó; mỗi chương theo một chủ đề giao tiếp; mỗi chương có một danh sách từ vựng, chia thành 2–4 bài; dạy một từ bằng kana trước rồi mới dạy Kanji của từ đó. Mọi từ phải ghi rõ ngữ cảnh dùng: nói với ai, lúc nào, mức thân mật hay lịch sự, khác gì với từ gần nghĩa.
-- **Khung tham khảo:** Irodori (giáo trình lớp của Product Owner), Marugoto, các bài "Easy Japanese" của NHK. Chỉ lấy cấu trúc và chủ đề, không chép nội dung (ADR-014).
+- **Khung tham khảo:** lộ trình chính bám sát thứ tự bài của Irodori 入門 (giáo trình lớp của Product Owner): 第N課 ứng với chương N (ADR-032, 2026-12-07). Marugoto và các bài "Easy Japanese" của NHK chỉ để tham khảo thêm. Chỉ lấy cấu trúc và chủ đề, không chép nội dung (ADR-014).
 - **Chặng 0 — Kana:** dùng phần Kana hiện có trên giao diện.
-- **Chặng 1 — Nhập môn (chưa có Kanji):** 1. Chào hỏi (đã soạn, gói `nichigo-course-v1` 0.1.0); 2. Giới thiệu bản thân; 3. Hỏi đáp đơn giản (これ/それ, なん, だれ); 4. Cảm ơn, xin lỗi, nhờ vả.
-- **Chặng 2 — N5:** bắt đầu có ngữ pháp và Kanji. Dự kiến: 5. Số đếm, giờ, ngày (Kanji đầu tiên 一二三, 日, 月); 6. Gia đình; 7. Ăn uống (を, 食べます); 8. Đi lại (に/へ, 行きます); tổng cộng khoảng 12–15 chương cho phần cốt lõi N5.
+- **Chặng 1 — Nhập môn (chưa có Kanji), theo Irodori 入門:** 1. Chào hỏi (gói `nichigo-course-v1` v0.2.0); 2. Khi chưa hiểu (nhờ nói lại, số 0–10 với cả hai cách đọc 4/7/9, hỏi cách nói bằng tiếng Nhật); 3. Giới thiệu bản thân (N です, 〜から きました, 〜ですか, も, từ trên đơn đăng ký bằng kana); các chương sau theo 第4課 trở đi. Chương 2–3 đang ở dạng nháp (v0.3.0), chưa được PO chấp nhận. これ/それ, だれ và cảm ơn/xin lỗi được đưa vào chương Irodori tương ứng hoặc bổ sung vào chương gần nhất nếu Irodori không có.
+- **Lộ trình JLPT (sau MVP, ADR-032):** dùng lại các Item đã có, sắp xếp theo hướng JLPT (tham khảo khung Minna no Nihongo) và bổ sung các điểm N5 mà Irodori không có. `jlptLevelCode` chỉ gắn khi chắc chắn là N5.
+- **Chặng 2 — N5 (dự kiến cũ, sẽ xem lại theo Irodori):** bắt đầu có ngữ pháp và Kanji. Dự kiến: 5. Số đếm, giờ, ngày (Kanji đầu tiên 一二三, 日, 月); 6. Gia đình; 7. Ăn uống (を, 食べます); 8. Đi lại (に/へ, 行きます); tổng cộng khoảng 12–15 chương cho phần cốt lõi N5.
 - **Gói nội dung:** các chương nối tiếp trong cùng package key `nichigo-course-v1` với phiên bản tăng dần, cùng lộ trình `nichigo-beginner-path`.
 
 ## Phạm vi MVP và các quyết định OPEN
